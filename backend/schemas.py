@@ -43,3 +43,61 @@ class HealthResponse(BaseModel):
     Pydantic schema for health check status.
     """
     status: str
+
+
+# ============================================================================
+# User Authentication & Persistence Schemas
+# ============================================================================
+
+class UserRegisterRequest(BaseModel):
+    name: str = Field(..., example="Dr. Bruce Wayne")
+    email: str = Field(..., example="bruce@cardiosense.org")
+    password: str = Field(..., min_length=6, example="SecureCardio123!")
+
+
+class UserLoginRequest(BaseModel):
+    email: str = Field(..., example="bruce@cardiosense.org")
+    password: str = Field(..., example="SecureCardio123!")
+
+
+class UserResponse(BaseModel):
+    id: int
+    name: str
+    email: str
+    created_at: str
+
+
+class AuthResponse(BaseModel):
+    user: UserResponse
+    token: str
+
+
+class AssessmentSaveRequest(BaseModel):
+    risk_score: float = Field(..., ge=0.0, le=1.0)
+    risk_tier: str
+    age: float
+    gender: int
+    ap_hi: int
+    ap_lo: int
+    cholesterol: int
+    gluc: int
+    bmi: float
+    mode: str = "online"
+    factors: List[str] = []
+
+
+class AssessmentItemResponse(BaseModel):
+    id: int
+    risk_score: float
+    risk_tier: str
+    age: float
+    gender: int
+    ap_hi: int
+    ap_lo: int
+    cholesterol: int
+    gluc: int
+    bmi: float
+    mode: str
+    factors: List[str]
+    created_at: str
+

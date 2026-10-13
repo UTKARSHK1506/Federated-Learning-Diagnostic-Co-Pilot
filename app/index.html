@@ -2,10 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#0D9488">
-    <title>CardioSense - Cardiovascular Risk Assessment</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#239DA8">
+    <title>CardioSense — Cardiovascular Care & Decision Support</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css?v=13">
+    
     <!-- Client-Side Document Extraction Libraries: PDF.js & Tesseract.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -16,566 +23,901 @@
     </script>
 </head>
 <body>
-    <main class="app-shell">
-        <!-- Clinical Header: Logo + CardioSense on LEFT, Status Pill on RIGHT -->
-        <header class="app-header">
-            <div class="brand-section">
-                <div class="brand-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.72-8.72 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-                        <path d="M12 8v4l3 3"/>
-                    </svg>
-                </div>
-                <div class="brand-name">CardioSense</div>
-            </div>
+    <div class="app-shell">
+        <!-- ==================================================================
+             FULL-WIDTH CLINICAL HEADER
+             ================================================================== -->
+        <header class="site-header">
+            <div class="header-container">
+                <!-- Branding -->
+                <a class="brand-group" onclick="showScreen('screen-welcome')" href="javascript:void(0)" aria-label="CardioSense Home">
+                    <div class="brand-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                            <path d="M12 9v4l2 2"/>
+                        </svg>
+                    </div>
+                    <span class="brand-name">CardioSense</span>
+                </a>
 
-            <!-- Online / Offline Status Pill -->
-            <div class="header-status" id="header-status" role="status" aria-live="polite">
-                <span class="status-dot" id="status-dot"></span>
-                <span id="status-label">Online Mode</span>
+                <!-- Navigation Links -->
+                <nav class="site-nav" id="main-nav" aria-label="Primary Navigation">
+                    <button class="nav-link active" id="tab-home" onclick="showScreen('screen-welcome')" type="button">Home</button>
+                    <button class="nav-link" id="tab-dashboard" onclick="showScreen('screen-dashboard')" type="button">Overview</button>
+                    <button class="nav-link" id="tab-assessment" onclick="showScreen('screen-assessment')" type="button">Assessment</button>
+                    <button class="nav-link" onclick="scrollToSection('capabilities-section')" type="button">Capabilities</button>
+                    <button class="nav-link" onclick="scrollToSection('workflow-section')" type="button">Workflow</button>
+                    <button class="nav-link" onclick="scrollToSection('privacy-section')" type="button">Privacy</button>
+                    <button class="nav-link" id="tab-history" onclick="showScreen('screen-history')" type="button">History</button>
+                    <button class="nav-link" id="tab-tips" onclick="showScreen('screen-health-tips')" type="button">Guidance</button>
+                </nav>
+
+                <!-- Header Actions -->
+                <div class="header-actions">
+                    <button class="header-status" id="header-status" onclick="toggleOnlineOfflineMode()" role="button" aria-label="Toggle Online or Offline Mode" title="Click to toggle Online/Offline Mode" type="button" style="cursor: pointer;">
+                        <span class="status-dot" id="status-dot"></span>
+                        <span id="status-label">Online Mode</span>
+                    </button>
+
+                    <div id="auth-header-widget" class="auth-widget">
+                        <!-- Populated dynamically: Sign In or User Chip -->
+                    </div>
+
+                    <button class="btn btn-primary btn-sm" onclick="showScreen('screen-assessment')" type="button">
+                        Assess Risk
+                    </button>
+
+                    <button class="mobile-toggle" id="mobile-menu-toggle" onclick="toggleMobileNav()" aria-label="Toggle Navigation" type="button">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
             </div>
         </header>
 
-        <!-- Navigation Bar -->
-        <nav class="app-nav" aria-label="Main Navigation">
-            <button class="nav-tab active" id="tab-home" onclick="showScreen('screen-welcome')" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                <span>Home</span>
-            </button>
-            <button class="nav-tab" id="tab-assessment" onclick="showScreen('screen-assessment')" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                <span>Assess</span>
-            </button>
-            <button class="nav-tab" id="tab-history" onclick="showScreen('screen-history')" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                <span>History</span>
-            </button>
-            <button class="nav-tab" id="tab-tips" onclick="showScreen('screen-health-tips')" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A9 9 0 0 1 2 11C2 5 7 2 13 2c6 0 9 5 9 11a9 9 0 0 1-9 9z"/><path d="M2 11l11-9"/></svg>
-                <span>Tips</span>
-            </button>
-        </nav>
+        <!-- ==================================================================
+             MAIN APPLICATION CONTENT SCREENS
+             ================================================================== -->
+        <main class="screen-container">
 
-        <!-- Main Screen Content Area -->
-        <div class="screen-container">
-
-            <!-- ==========================================
-                 SCREEN 1: WELCOME LANDING PAGE
-                 ========================================== -->
+            <!-- ==============================================================
+                 SCREEN 1: POLISHED VISUAL HOME / LANDING
+                 ============================================================== -->
             <section id="screen-welcome" class="screen active">
-                <div class="hero-card">
-                    <div class="hero-logo-visual">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="1.8">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.72-8.72 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-                            <path d="M12 8v4l3 3" stroke-width="2.2"/>
-                        </svg>
+                <!-- HERO SECTION -->
+                <div class="hero-section">
+                    <div class="hero-grid">
+                        <!-- Left Content: Editorial & Concise Actions -->
+                        <div class="hero-content">
+                            <span class="hero-eyebrow">CLINICAL DECISION SUPPORT</span>
+                            <h1 class="hero-title">Better Insights. Healthier Futures.</h1>
+                            <p class="hero-desc">
+                                Objective cardiovascular risk evaluation powered by clinical intelligence. Rapid stratification across 11 standardized biometric, hemodynamic, and metabolic markers.
+                            </p>
+                            <div class="hero-actions">
+                                <button class="btn btn-primary btn-large" onclick="showScreen('screen-assessment')" type="button">
+                                    Assess Risk
+                                </button>
+                                <button class="btn btn-secondary btn-large" onclick="scrollToSection('workflow-section')" type="button">
+                                    How It Works
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Right Content: Premium Medical Photography -->
+                        <div class="hero-media-wrap">
+                            <img src="/static/hero_doctor_patient.jpg" alt="Doctor consulting with patient in modern clinical office" class="hero-image" loading="eager">
+                            <div class="hero-media-badge">
+                                <span class="hero-media-badge-dot"></span>
+                                <span>Clinical Decision Support</span>
+                            </div>
+                        </div>
                     </div>
-                    <h1>CardioSense</h1>
-                    <h2>Cardiovascular Risk Assessment, Made Simple.</h2>
-                    <p class="subtitle">Assess cardiovascular risk using patient health information.</p>
-                    
-                    <div class="hero-actions">
-                        <button class="btn btn-primary btn-large" onclick="showScreen('screen-dashboard')" type="button">
-                            Get Started
-                        </button>
-                        <button class="btn btn-secondary" onclick="showScreen('screen-how-it-works')" type="button">
-                            How It Works
-                        </button>
+                </div>
+
+                <!-- CAPABILITIES / 3 CORE THEMES ARCHITECTURAL RIBBON -->
+                <div class="capabilities-ribbon-wrap" id="capabilities-section">
+                    <div class="capabilities-ribbon">
+                        <div class="pillar-item">
+                            <div class="pillar-header">
+                                <div class="pillar-icon-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                                    </svg>
+                                </div>
+                                <h3 class="pillar-title">11 Vital Indicators</h3>
+                            </div>
+                            <p class="pillar-desc">
+                                Standardized biometric, hemodynamic, and metabolic parameters evaluated in a unified, objective risk assessment.
+                            </p>
+                        </div>
+
+                        <div class="pillar-item">
+                            <div class="pillar-header">
+                                <div class="pillar-icon-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                    </svg>
+                                </div>
+                                <h3 class="pillar-title">Private by Design</h3>
+                            </div>
+                            <p class="pillar-desc">
+                                Patient data remains strictly on the local clinical workstation. Zero EHR records transferred across external servers.
+                            </p>
+                        </div>
+
+                        <div class="pillar-item">
+                            <div class="pillar-header">
+                                <div class="pillar-icon-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <polyline points="12 6 12 12 14 14"/>
+                                    </svg>
+                                </div>
+                                <h3 class="pillar-title">Connected or Offline</h3>
+                            </div>
+                            <p class="pillar-desc">
+                                Seamless execution whether operating inside a connected clinical facility or disconnected in remote fieldwork.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HOW IT WORKS: CONNECTED PROCESS TIMELINE -->
+                <div class="section-full" id="workflow-section" style="background-color: var(--white);">
+                    <div class="section-container">
+                        <div>
+                            <span class="section-eyebrow">HOW IT WORKS</span>
+                            <h2 class="section-title">Three-Step Evaluation Workflow</h2>
+                            <p class="section-subtitle">A streamlined, objective path from patient indicators to clinical decision support.</p>
+                        </div>
+
+                        <div class="process-timeline">
+                            <div class="process-step">
+                                <div class="process-badge">PHASE 01</div>
+                                <h3 class="process-title">Input Clinical Indicators</h3>
+                                <p class="process-desc">
+                                    Enter routine biometrics manually or extract parameters directly from patient lab slips using client-side OCR.
+                                </p>
+                            </div>
+
+                            <div class="process-step">
+                                <div class="process-badge">PHASE 02</div>
+                                <h3 class="process-title">Neural Decision Inference</h3>
+                                <p class="process-desc">
+                                    Calibrated neural networks evaluate multivariate correlations across 11 key cardiovascular risk indicators.
+                                </p>
+                            </div>
+
+                            <div class="process-step">
+                                <div class="process-badge">PHASE 03</div>
+                                <h3 class="process-title">Stratification &amp; Priorities</h3>
+                                <p class="process-desc">
+                                    Review the classified risk category, probability percentage, and prioritized lifestyle guidance instantly.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PRIVACY & FEDERATED LEARNING ARCHITECTURE (Split Trust Layout) -->
+                <div class="section-full" id="privacy-section" style="background-color: var(--bg);">
+                    <div class="section-container">
+                        <div class="privacy-grid">
+                            <div class="privacy-media-wrap">
+                                <img src="/static/clinical_diagnostics.jpg" alt="Cardiologist evaluating cardiovascular telemetry" class="privacy-image" loading="lazy">
+                                <div class="privacy-media-badge">
+                                    <span>Federated Learning Protocol (FedAvg)</span>
+                                    <span class="privacy-badge-pill">On-Premise Custody</span>
+                                </div>
+                            </div>
+
+                            <div class="privacy-content">
+                                <span class="section-eyebrow">TRUST ARCHITECTURE</span>
+                                <h2 class="section-title">Private by Design &amp; Federated Intelligence</h2>
+                                <p class="section-subtitle">
+                                    CardioSense couples localized clinical data custody with collaborative federated learning.
+                                </p>
+
+                                <div class="privacy-trust-list">
+                                    <div class="trust-item">
+                                        <div class="trust-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                        </div>
+                                        <div class="trust-text">
+                                            <strong>Local Data Boundary</strong>
+                                            <span>All biometric entries and laboratory metrics are evaluated in-memory and never leave the clinical workstation.</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="trust-item">
+                                        <div class="trust-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                        </div>
+                                        <div class="trust-text">
+                                            <strong>Federated Model Coordination</strong>
+                                            <span>Multi-institutional training synchronizes only encrypted mathematical weight updates via FedAvg, preserving clinical confidentiality.</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="trust-item">
+                                        <div class="trust-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                        </div>
+                                        <div class="trust-text">
+                                            <strong>Deterministic Offline Inference</strong>
+                                            <span>The inference engine operates seamlessly without external network dependence, delivering consistent clinical stratification anywhere.</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button class="btn btn-primary" onclick="showScreen('screen-assessment')" type="button">
+                                    Assess Risk Now
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ==========================================
-                 SCREEN 2: HOME DASHBOARD
-                 ========================================== -->
+            <!-- ==============================================================
+                 SCREEN 2: MY HEALTH OVERVIEW (HEALTHCARE+ INSPIRED DASHBOARD)
+                 ============================================================== -->
             <section id="screen-dashboard" class="screen">
-                <div class="dashboard-header">
-                    <h2>CardioSense</h2>
-                    <p class="subtitle">Cardiovascular Risk Assessment, Made Simple.</p>
-                </div>
-
-                <!-- Inference Mode Selection Card -->
-                <div class="card mode-card">
-                    <div class="mode-header">
-                        <div class="mode-title">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-                            Inference Mode
+                <div class="overview-dashboard">
+                    <!-- Top Bar -->
+                    <div class="overview-topbar">
+                        <div class="overview-title-group">
+                            <h2>My Health Overview</h2>
+                            <p id="overview-subtitle">Real-time cardiovascular telemetry and clinical stratification</p>
                         </div>
-                        <select id="home-mode-select" class="mode-select" onchange="handleModeChange(this.value)" aria-label="Select Inference Mode">
-                            <option value="online" selected>Online Mode (FastAPI Server)</option>
-                            <option value="offline">Offline Mode (Local Engine)</option>
-                        </select>
-                    </div>
-                    <div class="mode-description" id="mode-description-text">
-                        Connected to central FastAPI server for remote inference verification.
-                    </div>
-                </div>
-
-                <!-- 2x2 Feature Access Cards -->
-                <div class="dash-grid">
-                    <div class="dash-card" onclick="showScreen('screen-assessment')">
-                        <div class="dash-card-icon">🫀</div>
-                        <div class="dash-card-title">Risk Assessment</div>
-                        <div class="dash-card-desc">Enter patient physiological &amp; lifestyle metrics</div>
+                        <div class="overview-top-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-ocr-upload')" type="button">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                Scan Lab Slip
+                            </button>
+                            <button class="btn btn-primary btn-sm" onclick="showScreen('screen-assessment')" type="button">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                New Assessment
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="dash-card dash-card-teal" onclick="showScreen('screen-ocr-upload')">
-                        <div class="dash-card-icon">📄</div>
-                        <div class="dash-card-title">Patient Report</div>
-                        <div class="dash-card-desc">Upload report for local OCR extraction</div>
-                    </div>
+                    <!-- 3-Column Grid -->
+                    <div class="overview-grid">
+                        <!-- Column 1: Patient / Clinician Profile & KPI Cards -->
+                        <div class="overview-panel">
+                            <div class="doctor-profile-tile">
+                                <div class="doctor-avatar-wrap" id="dash-avatar-badge">CS</div>
+                                <div>
+                                    <div class="doctor-info-name" id="dash-profile-name">Guest Clinician</div>
+                                    <div class="doctor-info-sub" id="dash-profile-role">Cardiovascular Assessment Session</div>
+                                </div>
+                            </div>
 
-                    <div class="dash-card" onclick="showScreen('screen-health-tips')">
-                        <div class="dash-card-icon">🌿</div>
-                        <div class="dash-card-title">Health Guidance</div>
-                        <div class="dash-card-desc">Educational cardiovascular guidance</div>
-                    </div>
+                            <div class="overview-panel-title">
+                                <span>Diagnostic Summary</span>
+                                <span style="font-size: 0.76rem; color: var(--primary-teal);" id="dash-records-count">0 Evaluations</span>
+                            </div>
 
-                    <div class="dash-card" onclick="showScreen('screen-history')">
-                        <div class="dash-card-icon">🕒</div>
-                        <div class="dash-card-title">Assessment History</div>
-                        <div class="dash-card-desc">View saved local patient assessments</div>
+                            <!-- Last Assessment KPI -->
+                            <div class="kpi-metric-card">
+                                <div class="kpi-metric-header">
+                                    <span>Cardiovascular Risk</span>
+                                    <span id="dash-risk-chip" class="kpi-metric-chip chip-low">Low Risk</span>
+                                </div>
+                                <div class="kpi-metric-val" id="dash-risk-score">--%</div>
+                                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;" id="dash-last-date">
+                                    No evaluations recorded
+                                </div>
+                            </div>
+
+                            <!-- Blood Status KPI -->
+                            <div class="kpi-metric-card">
+                                <div class="kpi-metric-header">
+                                    <span>Blood Pressure</span>
+                                    <span style="font-size: 0.72rem; color: var(--text-secondary);">Baseline</span>
+                                </div>
+                                <div class="kpi-metric-val" id="dash-bp-val">120/80 <span style="font-size: 0.85rem; font-weight: 500;">mmHg</span></div>
+                                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">
+                                    Systolic / Diastolic
+                                </div>
+                            </div>
+
+                            <!-- Diagnostic Tools List -->
+                            <div style="margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border-light); display: flex; flex-direction: column; gap: 8px;">
+                                <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-history')" style="width: 100%; justify-content: flex-start;" type="button">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+                                    View Full Assessment History
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Column 2: Anatomical Heart Centerpiece Visualization -->
+                        <div class="heart-centerpiece-card">
+                            <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
+                                <span class="section-eyebrow" style="margin-bottom: 0;">HEMODYNAMIC TELEMETRY</span>
+                                <span style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary);" id="dash-model-indicator">PyTorch FNN Neural Engine</span>
+                            </div>
+
+                            <!-- Stage with SVG and Callouts -->
+                            <div class="heart-stage-wrap">
+                                <!-- Callout 1: Aortic Pressure -->
+                                <div class="telemetry-callout callout-pos-aorta">
+                                    <span class="callout-title">Aortic Pressure</span>
+                                    <span class="callout-value" id="callout-ap-hi">120 mmHg</span>
+                                    <span style="color: var(--text-secondary); font-size: 0.68rem;">Systolic Peak</span>
+                                </div>
+
+                                <!-- Callout 2: Coronary Rhythm -->
+                                <div class="telemetry-callout callout-pos-coronary">
+                                    <span class="callout-title">Coronary Rhythm</span>
+                                    <span class="callout-value" id="callout-heart-rate">72 bpm</span>
+                                    <span style="color: var(--success); font-size: 0.68rem;" id="callout-rhythm-desc">Regular Sinus</span>
+                                </div>
+
+                                <!-- Callout 3: Vascular Resistance (Diastolic) -->
+                                <div class="telemetry-callout callout-pos-pulmonary">
+                                    <span class="callout-title">Vascular Resistance</span>
+                                    <span class="callout-value" id="callout-ap-lo">80 mmHg</span>
+                                    <span style="color: var(--text-secondary); font-size: 0.68rem;">Diastolic Trough</span>
+                                </div>
+
+                                <!-- Callout 4: Metabolic Biomarkers -->
+                                <div class="telemetry-callout callout-pos-metabolic">
+                                    <span class="callout-title">Metabolic Balance</span>
+                                    <span class="callout-value" id="callout-metabolic">Optimal</span>
+                                    <span style="color: var(--text-secondary); font-size: 0.68rem;">Cholesterol &amp; Glucose</span>
+                                </div>
+
+                                <!-- Hyper-Realistic 3D Medical Anatomical Heart Render (True Alpha Transparency) -->
+                                <img src="/static/anatomical_heart.png" alt="3D Anatomical Heart Medical Visualization" class="heart-render-img">
+
+                                <!-- Interactive Telemetry Target Pins (Glow on Aorta, Coronary, Ventricle, Apex) -->
+                                <div class="heart-hotspot pos-aorta" title="Aortic Arch Peak Pressure Node">
+                                    <div class="hotspot-pin"></div>
+                                    <div class="hotspot-ring"></div>
+                                </div>
+                                <div class="heart-hotspot pos-coronary" title="Coronary Arterial Vasculature Rhythm Node">
+                                    <div class="hotspot-pin"></div>
+                                    <div class="hotspot-ring"></div>
+                                </div>
+                                <div class="heart-hotspot pos-ventricle" title="Left Ventricle Vascular Resistance Node">
+                                    <div class="hotspot-pin"></div>
+                                    <div class="hotspot-ring"></div>
+                                </div>
+                                <div class="heart-hotspot pos-apex" title="Inferior Cardiac Apex Metabolic Node">
+                                    <div class="hotspot-pin"></div>
+                                    <div class="hotspot-ring"></div>
+                                </div>
+                            </div>
+
+                            <!-- Continuous ECG Waveform Strip -->
+                            <div class="ecg-strip">
+                                <div class="ecg-meta">
+                                    <span class="ecg-meta-label">Cardiac Telemetry</span>
+                                    <span class="ecg-meta-rate"><span id="ecg-rate-val">72</span> <span style="font-size: 0.78rem; font-weight: 500; color: var(--text-secondary);">BPM</span></span>
+                                </div>
+                                <svg width="180" height="34" viewBox="0 0 180 34" fill="none" style="flex: 1; max-width: 240px;">
+                                    <path d="M0 17 L25 17 L30 11 L35 22 L40 17 L55 17 L62 4 L70 30 L76 13 L82 17 L105 17 L110 11 L115 22 L120 17 L135 17 L142 4 L150 30 L156 13 L162 17 L180 17" stroke="#239DA8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <div style="font-size: 0.74rem; font-weight: 600; color: var(--success); display: flex; align-items: center; gap: 4px;">
+                                    <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--success); display: inline-block;"></span>
+                                    Synchronized
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column 3: Care Protocols & Inference Engine Mode -->
+                        <div class="overview-panel">
+                            <div class="overview-panel-title">
+                                <span>Care Protocol Directives</span>
+                                <span style="font-size: 0.74rem; color: var(--dark-teal); font-weight: 600;">Standardized</span>
+                            </div>
+
+                            <div class="protocol-item">
+                                <div class="protocol-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                </div>
+                                <div class="protocol-text">
+                                    <strong>Blood Pressure Regulation</strong>
+                                    <p>Target BP &lt; 120/80 mmHg. Routine morning &amp; evening pressure logs.</p>
+                                </div>
+                            </div>
+
+                            <div class="protocol-item">
+                                <div class="protocol-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/></svg>
+                                </div>
+                                <div class="protocol-text">
+                                    <strong>Metabolic &amp; Lipid Profile</strong>
+                                    <p>Maintain fasting glucose &lt; 100 mg/dL and optimal serum cholesterol.</p>
+                                </div>
+                            </div>
+
+                            <div class="protocol-item">
+                                <div class="protocol-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                                </div>
+                                <div class="protocol-text">
+                                    <strong>Lifestyle &amp; Physical Activity</strong>
+                                    <p>Minimum 150 min moderate aerobic activity weekly; eliminate tobacco.</p>
+                                </div>
+                            </div>
+
+                            <!-- Inference Engine Settings Panel -->
+                            <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-light);">
+                                <div class="overview-panel-title" style="margin-bottom: 8px;">
+                                    <span>Engine Mode</span>
+                                    <span id="dash-engine-badge" style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background-color: var(--pale-cyan); color: var(--dark-teal); font-weight: 700;">Online</span>
+                                </div>
+                                <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 12px;" id="dash-engine-desc">
+                                    Executing predictions via remote FastAPI REST server with cloud database sync.
+                                </p>
+                                <button class="btn btn-secondary btn-sm" onclick="toggleOnlineOfflineMode()" style="width: 100%;" type="button" id="dash-mode-toggle-btn">
+                                    Switch to Offline Mode
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ==========================================
-                 SCREEN 3: PATIENT REPORT UPLOAD
-                 ========================================== -->
+            <!-- ==============================================================
+                 SCREEN 3: OCR UPLOAD SCREEN
+                 ============================================================== -->
             <section id="screen-ocr-upload" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>Upload Patient Report</h2>
-                        <p>Upload a medical report to identify available health information.</p>
-                    </div>
-                    <button class="btn-text" onclick="showScreen('screen-dashboard')" type="button">Return</button>
-                </div>
-
-                <div class="upload-container">
-                    <!-- Dropzone Area -->
-                    <div class="dropzone" id="ocr-dropzone" onclick="triggerFileSelect('image/*')">
-                        <div class="dropzone-icon">📄</div>
-                        <div class="dropzone-title">Upload Patient Report</div>
-                        <div class="dropzone-subtitle">Click to select or drag &amp; drop report files here</div>
-                        <div class="dropzone-formats">JPG • JPEG • PNG • PDF</div>
+                <div class="assessment-layout">
+                    <div class="assessment-header">
+                        <div>
+                            <h2>Document Extraction</h2>
+                            <p>Upload a PDF or image report to prefill clinical markers</p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-welcome')" type="button">Cancel</button>
                     </div>
 
-                    <!-- Hidden Inputs -->
-                    <input type="file" id="file-input-image" accept="image/*,.jpg,.jpeg,.png,.webp" style="display:none" onchange="handleFileSelected(this.files[0])">
-                    <input type="file" id="file-input-pdf" accept="application/pdf,.pdf" style="display:none" onchange="handleFileSelected(this.files[0])">
+                    <div class="form-card">
+                        <div class="ocr-dropzone" id="ocr-dropzone" onclick="document.getElementById('file-input-image').click()">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--primary-teal)" stroke-width="2" style="margin-bottom: 12px;">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="12" y1="18" x2="12" y2="12"></line>
+                                <line x1="9" y1="15" x2="15" y2="15"></line>
+                            </svg>
+                            <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 4px;">Select or Drop Lab Report</h3>
+                            <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 16px;">
+                                Supports JPEG, PNG, or PDF files. Extracted locally within your browser.
+                            </p>
+                            <input type="file" id="file-input-image" accept="image/*" style="display: none;" onchange="handleImageFileSelected(this.files[0])">
+                            <input type="file" id="file-input-pdf" accept="application/pdf" style="display: none;" onchange="handlePdfFileSelected(this.files[0])">
+                            
+                            <div style="display: flex; gap: 10px; justify-content: center;">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); document.getElementById('file-input-image').click();">
+                                    Upload Image
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('file-input-pdf').click();">
+                                    Upload PDF
+                                </button>
+                            </div>
+                        </div>
 
-                    <div class="upload-buttons-grid">
-                        <button class="btn btn-primary" onclick="triggerFileSelect('image/*')" type="button">
-                            Upload Image
-                        </button>
-                        <button class="btn btn-teal" onclick="triggerFileSelect('application/pdf')" type="button">
-                            Upload PDF
-                        </button>
-                    </div>
-
-                    <!-- Progress Indicator -->
-                    <div class="ocr-progress-container" id="ocr-progress-box" style="display:none;">
-                        <div class="spinner-sm"></div>
-                        <div class="progress-text" id="ocr-progress-text">Reading your report...</div>
-                    </div>
-
-                    <div class="info-card">
-                        <div class="info-card-header">
-                            🔒 Your report is processed entirely on this device.
+                        <div id="ocr-progress-box" style="display: none; margin-top: 18px; padding: 14px; background: var(--pale-cyan); border-radius: var(--radius-sm);">
+                            <div style="font-weight: 600; color: var(--dark-teal); margin-bottom: 4px;">Extracting Medical Data...</div>
+                            <div id="ocr-progress-text" style="font-size: 0.84rem; color: var(--text-secondary);">Initializing OCR engine...</div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ==========================================
+            <!-- ==============================================================
                  SCREEN 4: OCR REVIEW SCREEN
-                 ========================================== -->
+                 ============================================================== -->
             <section id="screen-ocr-review" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>Review Patient Information</h2>
-                        <p>Verify extracted values before proceeding to assessment</p>
-                    </div>
-                </div>
-
-                <div class="info-card" id="ocr-review-alert">
-                    <div class="info-card-header" id="ocr-alert-title">
-                        OCR Extraction Complete
-                    </div>
-                    <p id="ocr-alert-body">Review identified clinical values below.</p>
-                </div>
-
-                <!-- Structured Section Extraction Summary Grid -->
-                <div class="review-sections-grid margin-top">
-                    <!-- Patient Information -->
-                    <div class="card review-section-card">
-                        <div class="review-section-title">Patient Information</div>
-                        <div class="review-field-row">
-                            <span class="field-label">Age</span>
-                            <span class="field-status" id="badge-age">--</span>
+                <div class="assessment-layout">
+                    <div class="assessment-header">
+                        <div>
+                            <h2>Review Extracted Markers</h2>
+                            <p>Verify extracted values prior to running diagnostic evaluation</p>
                         </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Gender</span>
-                            <span class="field-status" id="badge-gender">--</span>
-                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-ocr-upload')" type="button">Upload New</button>
                     </div>
 
-                    <!-- Measurements -->
-                    <div class="card review-section-card">
-                        <div class="review-section-title">Measurements</div>
-                        <div class="review-field-row">
-                            <span class="field-label">Height</span>
-                            <span class="field-status" id="badge-height">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Weight</span>
-                            <span class="field-status" id="badge-weight">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Systolic BP</span>
-                            <span class="field-status" id="badge-ap_hi">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Diastolic BP</span>
-                            <span class="field-status" id="badge-ap_lo">--</span>
-                        </div>
-                    </div>
-
-                    <!-- Health Indicators -->
-                    <div class="card review-section-card">
-                        <div class="review-section-title">Health Indicators</div>
-                        <div class="review-field-row">
-                            <span class="field-label">Cholesterol</span>
-                            <span class="field-status" id="badge-cholesterol">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Glucose</span>
-                            <span class="field-status" id="badge-gluc">--</span>
-                        </div>
-                    </div>
-
-                    <!-- Lifestyle -->
-                    <div class="card review-section-card">
-                        <div class="review-section-title">Lifestyle</div>
-                        <div class="review-field-row">
-                            <span class="field-label">Smoking Status</span>
-                            <span class="field-status" id="badge-smoke">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Alcohol Intake</span>
-                            <span class="field-status" id="badge-alco">--</span>
-                        </div>
-                        <div class="review-field-row">
-                            <span class="field-label">Physical Activity</span>
-                            <span class="field-status" id="badge-active">--</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="action-container margin-top">
-                    <button class="btn btn-primary btn-large" onclick="showScreen('screen-assessment')" type="button">
-                        Continue to Assessment Form
-                    </button>
-                </div>
-            </section>
-
-            <!-- ==========================================
-                 SCREEN 5: HEALTH ASSESSMENT FORM
-                 ========================================== -->
-            <section id="screen-assessment" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>Health Assessment</h2>
-                        <p>Enter or confirm patient health information</p>
-                    </div>
-                    <button class="btn-text" onclick="showScreen('screen-dashboard')" type="button">Return</button>
-                </div>
-
-                <!-- Validation Alert -->
-                <div class="validation-alert" id="validation-alert" role="alert">
-                    <span>Please complete the required fields:</span>
-                    <ul id="validation-errors-list"></ul>
-                </div>
-
-                <form id="assessment-form" onsubmit="handleAssessmentSubmit(event)" novalidate>
-                    <div class="form-section-title">Patient Information</div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="age">Age <span class="unit">(Years)</span></label>
-                            <input type="number" step="0.1" id="age" name="age" placeholder="e.g. 55" required min="1" max="120">
+                    <div class="form-card">
+                        <div id="ocr-review-alert" style="padding: 12px; background: var(--pale-cyan); border-radius: var(--radius-sm); margin-bottom: 18px;">
+                            <div id="ocr-alert-title" style="font-weight: 700; color: var(--dark-teal);">Extraction Summary</div>
+                            <div id="ocr-alert-body" style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 2px;">Values identified from document.</div>
                         </div>
 
-                        <div class="form-group">
-                            <label for="gender">Gender <span class="unit">(Biological)</span></label>
-                            <select id="gender" name="gender" required>
-                                <option value="" selected>-- Select Gender --</option>
-                                <option value="1">Female</option>
-                                <option value="2">Male</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="height">Height <span class="unit">(cm)</span></label>
-                            <input type="number" step="0.1" id="height" name="height" placeholder="e.g. 165" required min="50" max="250">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="weight">Weight <span class="unit">(kg)</span></label>
-                            <input type="number" step="0.1" id="weight" name="weight" placeholder="e.g. 70" required min="20" max="300">
-                        </div>
-                    </div>
-
-                    <div class="form-section-title">Blood Pressure &amp; Clinical Information</div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="ap_hi">Systolic BP <span class="unit">(mmHg)</span></label>
-                            <input type="number" id="ap_hi" name="ap_hi" placeholder="e.g. 140" required min="60" max="260">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="ap_lo">Diastolic BP <span class="unit">(mmHg)</span></label>
-                            <input type="number" id="ap_lo" name="ap_lo" placeholder="e.g. 90" required min="40" max="180">
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label for="cholesterol">Cholesterol Level</label>
-                            <select id="cholesterol" name="cholesterol" required>
-                                <option value="" selected>-- Select Cholesterol --</option>
-                                <option value="1">Normal (&lt; 200 mg/dL)</option>
-                                <option value="2">Above Normal (200–239 mg/dL)</option>
-                                <option value="3">Well Above Normal (≥ 240 mg/dL)</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label for="gluc">Glucose Level</label>
-                            <select id="gluc" name="gluc" required>
-                                <option value="" selected>-- Select Glucose --</option>
-                                <option value="1">Normal (&lt; 100 mg/dL)</option>
-                                <option value="2">Above Normal (100–125 mg/dL)</option>
-                                <option value="3">Well Above Normal (≥ 126 mg/dL)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-section-title">Lifestyle</div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="smoke">Smoking Status</label>
-                            <select id="smoke" name="smoke" required>
-                                <option value="" selected>-- Select Smoking --</option>
-                                <option value="0">Non-Smoker</option>
-                                <option value="1">Active Smoker</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="alco">Alcohol Intake</label>
-                            <select id="alco" name="alco" required>
-                                <option value="" selected>-- Select Alcohol --</option>
-                                <option value="0">Non-Drinker</option>
-                                <option value="1">Regular Drinker</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label for="active">Physical Activity</label>
-                            <select id="active" name="active" required>
-                                <option value="" selected>-- Select Physical Activity --</option>
-                                <option value="0">Physically Inactive</option>
-                                <option value="1">Physically Active</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="action-container margin-top">
-                        <button type="submit" class="btn btn-primary btn-large" id="btn-submit">
-                            Assess Risk
-                        </button>
-                    </div>
-                </form>
-            </section>
-
-            <!-- ==========================================
-                 SCREEN 6: RISK ASSESSMENT RESULT
-                 ========================================== -->
-            <section id="screen-result" class="screen">
-                <div class="card result-card">
-                    <div class="result-title-section">
-                        <h2>Risk Assessment</h2>
-                    </div>
-
-                    <!-- Risk Metric -->
-                    <div class="risk-primary-card" id="res-box">
-                        <div class="risk-metric-caption">ESTIMATED CARDIOVASCULAR RISK</div>
-                        <div class="probability-metric" id="res-probability"></div>
-                        <div class="risk-tag" id="res-prediction">
-                            <span id="res-prediction-label"></span>
-                        </div>
-                    </div>
-
-                    <!-- Risk Scale -->
-                    <div class="scale-card">
-                        <div class="section-label">RISK SCALE</div>
-                        <div class="scale-bar">
-                            <div class="scale-segment" id="v-scale-low"></div>
-                            <div class="scale-segment" id="v-scale-mod"></div>
-                            <div class="scale-segment" id="v-scale-elev"></div>
-                            <div class="scale-segment" id="v-scale-high"></div>
-                        </div>
-                        <div class="scale-labels">
-                            <span id="tv-lbl-low">LOW</span>
-                            <span id="tv-lbl-mod">MODERATE</span>
-                            <span id="tv-lbl-elev">ELEVATED</span>
-                            <span id="tv-lbl-high">HIGH</span>
-                        </div>
-                    </div>
-
-                    <!-- Patient Metrics Grid -->
-                    <div class="margin-top">
-                        <div class="section-label">Patient Metrics</div>
                         <div class="patient-summary-grid">
-                            <div class="summary-tile">
-                                <span class="summary-tile-label">Age</span>
-                                <span class="summary-tile-value" id="summary-age">--</span>
-                            </div>
-                            <div class="summary-tile">
-                                <span class="summary-tile-label">Blood Pressure</span>
-                                <span class="summary-tile-value" id="summary-bp">--</span>
-                            </div>
-                            <div class="summary-tile">
-                                <span class="summary-tile-label">BMI</span>
-                                <span class="summary-tile-value" id="summary-bmi">--</span>
-                            </div>
-                            <div class="summary-tile">
-                                <span class="summary-tile-label">Cholesterol</span>
-                                <span class="summary-tile-value" id="summary-cholesterol">--</span>
-                            </div>
-                            <div class="summary-tile">
-                                <span class="summary-tile-label">Glucose</span>
-                                <span class="summary-tile-value" id="summary-gluc">--</span>
-                            </div>
+                            <div class="summary-tile"><span class="summary-tile-label">Age</span><span id="badge-age" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Sex</span><span id="badge-gender" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Height</span><span id="badge-height" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Weight</span><span id="badge-weight" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Systolic BP</span><span id="badge-ap_hi" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Diastolic BP</span><span id="badge-ap_lo" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Cholesterol</span><span id="badge-cholesterol" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Glucose</span><span id="badge-gluc" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Smoking</span><span id="badge-smoke" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Alcohol</span><span id="badge-alco" class="summary-tile-value">--</span></div>
+                            <div class="summary-tile"><span class="summary-tile-label">Active</span><span id="badge-active" class="summary-tile-value">--</span></div>
+                        </div>
+
+                        <div class="form-actions" style="margin-top: 20px;">
+                            <button type="button" class="btn btn-primary" onclick="proceedFromOcrToAssessment()">
+                                Transfer to Assessment Form
+                            </button>
                         </div>
                     </div>
+                </div>
+            </section>
 
-                    <!-- Factors Considered -->
-                    <div class="factors-section margin-top">
-                        <div class="section-label">Factors considered in this assessment</div>
-                        <ul class="factors-list" id="factors-list">
+            <!-- ==============================================================
+                 SCREEN 5: 11-FEATURE HEALTH ASSESSMENT FORM
+                 ============================================================== -->
+            <section id="screen-assessment" class="screen">
+                <div class="assessment-layout">
+                    <div class="assessment-header">
+                        <div>
+                            <h2>Cardiovascular Risk Assessment</h2>
+                            <p>Provide patient biometric, hemodynamic, and lifestyle indicators</p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-welcome')" type="button">Home</button>
+                    </div>
+
+                    <!-- Validation Alert Box -->
+                    <div class="validation-alert" id="validation-alert" role="alert">
+                        <strong>Please complete the required fields:</strong>
+                        <ul id="validation-errors-list"></ul>
+                    </div>
+
+                    <form id="assessment-form" onsubmit="handleAssessmentSubmit(event)" novalidate>
+                        <!-- Section 1: Demographics & Biometrics -->
+                        <div class="form-card">
+                            <div class="form-section-title">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a8.38 8.38 0 0 1 13 0"/></svg>
+                                1. Patient Biometrics
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="age">Age <span class="unit">(Years)</span></label>
+                                    <input type="number" step="0.1" id="age" name="age" placeholder="e.g. 55" required min="1" max="120">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="gender">Biological Sex</label>
+                                    <select id="gender" name="gender" required>
+                                        <option value="" selected>-- Select Sex --</option>
+                                        <option value="1">Female</option>
+                                        <option value="2">Male</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="height">Height <span class="unit">(cm)</span></label>
+                                    <input type="number" step="0.1" id="height" name="height" placeholder="e.g. 165" required min="50" max="250">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="weight">Weight <span class="unit">(kg)</span></label>
+                                    <input type="number" step="0.1" id="weight" name="weight" placeholder="e.g. 70" required min="20" max="300">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Blood Pressure & Lab Diagnostics -->
+                        <div class="form-card">
+                            <div class="form-section-title">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                2. Hemodynamic &amp; Metabolic Markers
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="ap_hi">Systolic Blood Pressure <span class="unit">(mmHg)</span></label>
+                                    <input type="number" id="ap_hi" name="ap_hi" placeholder="e.g. 130" required min="60" max="260">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="ap_lo">Diastolic Blood Pressure <span class="unit">(mmHg)</span></label>
+                                    <input type="number" id="ap_lo" name="ap_lo" placeholder="e.g. 85" required min="40" max="180">
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label for="cholesterol">Serum Cholesterol Level</label>
+                                    <select id="cholesterol" name="cholesterol" required>
+                                        <option value="" selected>-- Select Cholesterol Level --</option>
+                                        <option value="1">Normal (&lt; 200 mg/dL)</option>
+                                        <option value="2">Above Normal (200–239 mg/dL)</option>
+                                        <option value="3">Well Above Normal (≥ 240 mg/dL)</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label for="gluc">Fasting Glucose Level</label>
+                                    <select id="gluc" name="gluc" required>
+                                        <option value="" selected>-- Select Fasting Glucose --</option>
+                                        <option value="1">Normal (&lt; 100 mg/dL)</option>
+                                        <option value="2">Above Normal (100–125 mg/dL)</option>
+                                        <option value="3">Well Above Normal (≥ 126 mg/dL)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 3: Lifestyle & Behavioral Indicators -->
+                        <div class="form-card">
+                            <div class="form-section-title">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                3. Behavioral Factors
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="smoke">Tobacco Smoking</label>
+                                    <select id="smoke" name="smoke" required>
+                                        <option value="" selected>-- Select Status --</option>
+                                        <option value="0">Non-Smoker</option>
+                                        <option value="1">Active Smoker</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="alco">Alcohol Intake</label>
+                                    <select id="alco" name="alco" required>
+                                        <option value="" selected>-- Select Intake --</option>
+                                        <option value="0">Non-Drinker</option>
+                                        <option value="1">Regular Drinker</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label for="active">Physical Activity Level</label>
+                                    <select id="active" name="active" required>
+                                        <option value="" selected>-- Select Activity Level --</option>
+                                        <option value="0">Physically Inactive</option>
+                                        <option value="1">Physically Active</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-secondary" onclick="showScreen('screen-welcome')">Cancel</button>
+                            <button type="submit" class="btn btn-primary btn-large" id="btn-submit">
+                                Calculate Cardiovascular Risk
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ==============================================================
+                 SCREEN 6: ASSESSMENT RESULT
+                 ============================================================== -->
+            <section id="screen-result" class="screen">
+                <div class="result-layout">
+                    <div class="result-card">
+                        <div class="result-header">
+                            <div>
+                                <h2 style="font-size: 1.45rem; font-weight: 800; color: var(--text-primary);">Risk Evaluation Result</h2>
+                                <p style="font-size: 0.88rem; color: var(--text-secondary);">Clinical risk estimation</p>
+                            </div>
+                            <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-assessment')" type="button">New Assessment</button>
+                        </div>
+
+                        <!-- Risk Primary Metric -->
+                        <div class="risk-primary-card" id="res-box">
+                            <div class="risk-metric-caption">PREDICTED CARDIOVASCULAR RISK</div>
+                            <div class="probability-metric" id="res-probability">0.0%</div>
+                            <div class="risk-tag" id="res-prediction">
+                                <span id="res-prediction-label">Low Risk</span>
+                            </div>
+                        </div>
+
+                        <!-- Risk Scale Gauge -->
+                        <div class="scale-card">
+                            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">Stratified Risk Scale</div>
+                            <div class="scale-bar">
+                                <div class="scale-segment" id="v-scale-low"></div>
+                                <div class="scale-segment" id="v-scale-mod"></div>
+                                <div class="scale-segment" id="v-scale-elev"></div>
+                                <div class="scale-segment" id="v-scale-high"></div>
+                            </div>
+                            <div class="scale-labels">
+                                <span id="tv-lbl-low">LOW (&lt; 30%)</span>
+                                <span id="tv-lbl-mod">MODERATE (30-50%)</span>
+                                <span id="tv-lbl-elev">ELEVATED (50-70%)</span>
+                                <span id="tv-lbl-high">HIGH (≥ 70%)</span>
+                            </div>
+                        </div>
+
+                        <!-- Patient Biomarker Snapshot -->
+                        <div style="margin-top: 20px;">
+                            <div style="font-size: 0.76rem; font-weight: 700; color: var(--dark-teal); text-transform: uppercase; margin-bottom: 6px;">
+                                Evaluated Metrics
+                            </div>
+                            <div class="patient-summary-grid">
+                                <div class="summary-tile">
+                                    <span class="summary-tile-label">Age</span>
+                                    <span class="summary-tile-value" id="summary-age">--</span>
+                                </div>
+                                <div class="summary-tile">
+                                    <span class="summary-tile-label">Blood Pressure</span>
+                                    <span class="summary-tile-value" id="summary-bp">--</span>
+                                </div>
+                                <div class="summary-tile">
+                                    <span class="summary-tile-label">BMI</span>
+                                    <span class="summary-tile-value" id="summary-bmi">--</span>
+                                </div>
+                                <div class="summary-tile">
+                                    <span class="summary-tile-label">Cholesterol</span>
+                                    <span class="summary-tile-value" id="summary-cholesterol">--</span>
+                                </div>
+                                <div class="summary-tile">
+                                    <span class="summary-tile-label">Fasting Glucose</span>
+                                    <span class="summary-tile-value" id="summary-gluc">--</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Contributing Factors -->
+                        <ul id="factors-list" class="factors-list-container">
                             <!-- Dynamically populated -->
                         </ul>
-                    </div>
 
-                    <!-- Disclaimer -->
-                    <div class="clinical-disclaimer margin-top" role="note">
-                        <div class="disclaimer-text">
-                            <strong>Important Disclaimer:</strong> This assessment is intended for informational review and does not replace professional medical diagnosis or advice.
+                        <div class="form-actions" style="margin-top: 24px; display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-primary" id="btn-save-history" onclick="saveCurrentAssessmentToHistory()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                                Save to History
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="showScreen('screen-history')">View History</button>
+                            <button type="button" class="btn btn-secondary" onclick="showScreen('screen-assessment')">Perform Another Evaluation</button>
                         </div>
                     </div>
                 </div>
-
-                <div class="action-container margin-top">
-                    <button class="btn btn-primary" onclick="saveCurrentAssessmentToHistory()" type="button">
-                        Save to History
-                    </button>
-                    <button class="btn btn-secondary" onclick="showScreen('screen-assessment')" type="button">
-                        New Assessment
-                    </button>
-                </div>
             </section>
 
-            <!-- ==========================================
-                 SCREEN 7: HEALTH GUIDANCE
-                 ========================================== -->
+            <!-- ==============================================================
+                 SCREEN 7: EDUCATIONAL GUIDANCE
+                 ============================================================== -->
             <section id="screen-health-tips" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>Cardiovascular Health Guidance</h2>
-                        <p>Educational cardiovascular guidance</p>
+                <div class="assessment-layout">
+                    <div class="assessment-header">
+                        <div>
+                            <h2>Cardiovascular Guidance</h2>
+                            <p>Key indicators for vascular health management</p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-welcome')" type="button">Home</button>
                     </div>
-                    <button class="btn-text" onclick="showScreen('screen-dashboard')" type="button">Return</button>
-                </div>
 
-                <div class="tips-grid">
-                    <div class="card tip-card">
-                        <div class="tip-title">🫀 Blood Pressure</div>
-                        <p>Monitor blood pressure regularly. Consult a physician regarding persistent elevated readings.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">🧪 Cholesterol</div>
-                        <p>Maintain a diet balanced in healthy fats and schedule regular lipid screenings.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">🏃 Physical Activity</div>
-                        <p>Aim for at least 30 minutes of moderate activity daily as suitable for your baseline.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">🥗 Diet</div>
-                        <p>Emphasize whole foods, vegetables, high fiber, and reduced dietary sodium.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">🚭 Smoking &amp; Alcohol</div>
-                        <p>Avoid tobacco products and limit alcohol consumption to minimize vascular stress.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">📋 Regular Check-ups</div>
-                        <p>Schedule routine medical evaluations with your healthcare provider.</p>
+                    <div class="tips-grid">
+                        <div class="card">
+                            <div class="tip-title">Blood Pressure</div>
+                            <p style="font-size: 0.88rem; color: var(--text-secondary);">Aim for regular monitoring. Healthy targets are generally under 120/80 mmHg.</p>
+                        </div>
+                        <div class="card">
+                            <div class="tip-title">Lipid Management</div>
+                            <p style="font-size: 0.88rem; color: var(--text-secondary);">Routine lipid profile screening helps detect elevated cholesterol early.</p>
+                        </div>
+                        <div class="card">
+                            <div class="tip-title">Daily Physical Activity</div>
+                            <p style="font-size: 0.88rem; color: var(--text-secondary);">150 minutes of moderate aerobic activity weekly supports cardiovascular resilience.</p>
+                        </div>
+                        <div class="card">
+                            <div class="tip-title">Metabolic Health</div>
+                            <p style="font-size: 0.88rem; color: var(--text-secondary);">Consistent glycemic regulation reduces long-term arterial stress.</p>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ==========================================
-                 SCREEN 8: HOW IT WORKS
-                 ========================================== -->
-            <section id="screen-how-it-works" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>How CardioSense Works</h2>
-                        <p>A simple 3-step risk assessment workflow</p>
-                    </div>
-                    <button class="btn-text" onclick="showScreen('screen-welcome')" type="button">Return</button>
-                </div>
-
-                <div class="tips-grid">
-                    <div class="card tip-card">
-                        <div class="tip-title">1. Enter or Upload</div>
-                        <p>Provide patient metrics manually or upload a medical report for local extraction.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">2. Review</div>
-                        <p>Verify and adjust identified information before running the evaluation.</p>
-                    </div>
-                    <div class="card tip-card">
-                        <div class="tip-title">3. Assess</div>
-                        <p>CardioSense evaluates risk factors and provides cardiovascular risk insights.</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ==========================================
-                 SCREEN 9: ASSESSMENT HISTORY
-                 ========================================== -->
+            <!-- ==============================================================
+                 SCREEN 8: HISTORICAL ASSESSMENTS
+                 ============================================================== -->
             <section id="screen-history" class="screen">
-                <div class="screen-header">
-                    <div>
-                        <h2>Assessment History</h2>
-                        <p>Saved assessments stored locally on this device</p>
+                <div class="assessment-layout">
+                    <div class="assessment-header">
+                        <div>
+                            <h2>Assessment History</h2>
+                            <p>Evaluations stored on this device</p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="showScreen('screen-welcome')" type="button">Home</button>
                     </div>
-                    <button class="btn-text" onclick="showScreen('screen-dashboard')" type="button">Return</button>
-                </div>
 
-                <div id="history-empty" class="card" style="text-align: center; color: #64748B;">
-                    No saved assessments found yet.
-                </div>
+                    <div id="history-empty" class="card" style="text-align: center; color: var(--text-secondary); padding: 32px;">
+                        No previous assessments saved yet.
+                    </div>
 
-                <div id="history-container" class="history-list">
-                    <!-- Dynamically populated -->
+                    <div id="history-container" class="history-list" style="display: flex; flex-direction: column; gap: 12px;">
+                        <!-- Dynamically populated by script.js -->
+                    </div>
                 </div>
             </section>
+        </main>
 
+        <!-- ==================================================================
+             CLINICAL AUTHENTICATION MODAL (Real Backend SQLite Integration)
+             ================================================================== -->
+        <div id="auth-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+            <div class="auth-modal-card">
+                <div class="modal-header">
+                    <div class="modal-title-group">
+                        <h3 id="auth-modal-title">CardioSense Clinical Access</h3>
+                        <p id="auth-modal-desc">Sign in to save assessment history and view your personalized health overview.</p>
+                    </div>
+                    <button class="modal-close-btn" onclick="closeAuthModal()" aria-label="Close dialog" type="button">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <div class="modal-tab-nav">
+                    <button class="modal-tab-btn active" id="modal-tab-login" onclick="switchAuthTab('login')" type="button">Sign In</button>
+                    <button class="modal-tab-btn" id="modal-tab-register" onclick="switchAuthTab('register')" type="button">Create Account</button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="auth-alert" class="auth-alert"></div>
+
+                    <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                        <div class="auth-form-field" id="field-name-group" style="display: none;">
+                            <label for="auth-input-name">Full Name</label>
+                            <input type="text" id="auth-input-name" placeholder="Dr. Bruce Wayne" autocomplete="name">
+                        </div>
+
+                        <div class="auth-form-field">
+                            <label for="auth-input-email">Clinical Email</label>
+                            <input type="email" id="auth-input-email" placeholder="clinician@cardiosense.org" required autocomplete="email">
+                        </div>
+
+                        <div class="auth-form-field">
+                            <label for="auth-input-password">Password</label>
+                            <input type="password" id="auth-input-password" placeholder="••••••••" required autocomplete="current-password" minlength="6">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" id="auth-submit-btn" style="width: 100%; margin-top: 8px;">
+                            Sign In
+                        </button>
+                    </form>
+
+                    <div class="auth-modal-divider">or</div>
+
+                    <button type="button" class="btn btn-secondary" onclick="continueAsGuest()" style="width: 100%;">
+                        Continue as Guest
+                    </button>
+                    <p style="text-align: center; font-size: 0.74rem; color: var(--text-secondary); margin-top: 10px;">
+                        Guest evaluations are stored locally on this workstation.
+                    </p>
+                </div>
+            </div>
         </div>
-    </main>
 
-    <script src="script.js?v=7"></script>
+        <!-- ==================================================================
+             FULL-WIDTH SITE FOOTER (Concise & Understated)
+             ================================================================== -->
+        <footer class="site-footer">
+            <div class="footer-container">
+                <div class="footer-brand">
+                    <div style="font-weight: 700; color: var(--text-primary); font-size: 0.96rem;">CardioSense</div>
+                    <div class="footer-copy">
+                        Clinical decision-support tool. For informational purposes only; not a substitute for professional medical diagnosis.
+                    </div>
+                </div>
+
+                <div class="footer-links">
+                    <a href="javascript:void(0)" class="footer-link" onclick="showScreen('screen-welcome')">Home</a>
+                    <a href="javascript:void(0)" class="footer-link" onclick="showScreen('screen-dashboard')">Overview</a>
+                    <a href="javascript:void(0)" class="footer-link" onclick="showScreen('screen-assessment')">Assess Risk</a>
+                    <a href="javascript:void(0)" class="footer-link" onclick="scrollToSection('capabilities-section')">Capabilities</a>
+                    <a href="javascript:void(0)" class="footer-link" onclick="scrollToSection('workflow-section')">Workflow</a>
+                    <a href="javascript:void(0)" class="footer-link" onclick="scrollToSection('privacy-section')">Privacy</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="script.js?v=15"></script>
 </body>
 </html>

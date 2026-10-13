@@ -21,3 +21,7 @@ env/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local SQLite Database & Agents
+data/*.db
+.agents/

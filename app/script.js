@@ -15,9 +15,15 @@ let offlineScaler = null;
 // State Variables for Computed Assessment
 let lastComputedProb = 0.0;
 let lastComputedCategory = "Unknown";
-let lastComputedApHi = 0;
-let lastComputedApLo = 0;
-let lastComputedAge = 0.0;
+let lastComputedApHi = 120;
+let lastComputedApLo = 80;
+let lastComputedAge = 50.0;
+let lastComputedPayload = null;
+
+// User Authentication State
+let currentUser = null; // { id, name, email } or null
+let authToken = localStorage.getItem('cardiosense_auth_token') || null;
+let currentAuthTab = 'login';
 
 // ============================================================================
 // Core InferenceRepository (Preserved Architecture)
@@ -555,10 +561,15 @@ function showScreen(screenId) {
         target.classList.add('active');
     }
 
-    document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
-    if (screenId === 'screen-welcome' || screenId === 'screen-dashboard' || screenId === 'screen-how-it-works') {
+    // Support both new nav-link class and legacy nav-tab
+    document.querySelectorAll('.nav-link, .nav-tab').forEach(tab => tab.classList.remove('active'));
+    if (screenId === 'screen-welcome' || screenId === 'screen-how-it-works') {
         const homeTab = document.getElementById('tab-home');
         if (homeTab) homeTab.classList.add('active');
+    } else if (screenId === 'screen-dashboard') {
+        const dashTab = document.getElementById('tab-dashboard');
+        if (dashTab) dashTab.classList.add('active');
+        loadDashboardSummary();
     } else if (screenId === 'screen-assessment' || screenId === 'screen-ocr-upload' || screenId === 'screen-ocr-review' || screenId === 'screen-result') {
         const assessTab = document.getElementById('tab-assessment');
         if (assessTab) assessTab.classList.add('active');
@@ -571,7 +582,34 @@ function showScreen(screenId) {
         if (tipsTab) tipsTab.classList.add('active');
     }
 
+    // Close mobile nav menu if open
+    const nav = document.getElementById('main-nav');
+    if (nav) nav.classList.remove('mobile-open');
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleMobileNav() {
+    const nav = document.getElementById('main-nav');
+    if (nav) {
+        nav.classList.toggle('mobile-open');
+    }
+}
+
+function scrollToSection(sectionId) {
+    const welcomeScreen = document.getElementById('screen-welcome');
+    if (!welcomeScreen.classList.contains('active')) {
+        showScreen('screen-welcome');
+    }
+    const nav = document.getElementById('main-nav');
+    if (nav) nav.classList.remove('mobile-open');
+
+    setTimeout(() => {
+        const target = document.getElementById(sectionId);
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }, 60);
 }
 
 function handleModeChange(mode) {
@@ -986,9 +1024,11 @@ function renderResult(res, payload) {
     lastComputedApHi = payload.ap_hi;
     lastComputedApLo = payload.ap_lo;
     lastComputedAge = payload.age;
+    lastComputedPayload = payload;
 
     const probText = (res.probability * 100).toFixed(2) + '%';
-    document.getElementById('res-probability').innerText = probText;
+    const probEl = document.getElementById('res-probability');
+    if (probEl) probEl.innerText = probText;
 
     const prob = res.probability;
     const tagEl = document.getElementById('res-prediction-label');
@@ -999,51 +1039,63 @@ function renderResult(res, payload) {
     const elevSeg = document.getElementById('v-scale-elev');
     const highSeg = document.getElementById('v-scale-high');
 
-    lowSeg.className = 'scale-segment';
-    modSeg.className = 'scale-segment';
-    elevSeg.className = 'scale-segment';
-    highSeg.className = 'scale-segment';
+    if (lowSeg) lowSeg.className = 'scale-segment';
+    if (modSeg) modSeg.className = 'scale-segment';
+    if (elevSeg) elevSeg.className = 'scale-segment';
+    if (highSeg) highSeg.className = 'scale-segment';
 
-    document.getElementById('tv-lbl-low').className = '';
-    document.getElementById('tv-lbl-mod').className = '';
-    document.getElementById('tv-lbl-elev').className = '';
-    document.getElementById('tv-lbl-high').className = '';
+    const lblLow = document.getElementById('tv-lbl-low');
+    const lblMod = document.getElementById('tv-lbl-mod');
+    const lblElev = document.getElementById('tv-lbl-elev');
+    const lblHigh = document.getElementById('tv-lbl-high');
+
+    if (lblLow) lblLow.className = '';
+    if (lblMod) lblMod.className = '';
+    if (lblElev) lblElev.className = '';
+    if (lblHigh) lblHigh.className = '';
 
     if (prob < 0.30) {
         lastComputedCategory = "Low Risk";
-        tagEl.innerText = "LOW POTENTIAL RISK";
-        resBox.style.backgroundColor = "#ECFDF5";
-        lowSeg.className = 'scale-segment active-low';
-        document.getElementById('tv-lbl-low').className = 'active';
+        if (tagEl) tagEl.innerText = "LOW POTENTIAL RISK";
+        if (resBox) resBox.style.backgroundColor = "#ECFDF5";
+        if (lowSeg) lowSeg.className = 'scale-segment active-low';
+        if (lblLow) lblLow.className = 'active';
     } else if (prob < 0.50) {
         lastComputedCategory = "Moderate Risk";
-        tagEl.innerText = "MODERATE POTENTIAL RISK";
-        resBox.style.backgroundColor = "#FFFBEB";
-        modSeg.className = 'scale-segment active-mod';
-        document.getElementById('tv-lbl-mod').className = 'active';
+        if (tagEl) tagEl.innerText = "MODERATE POTENTIAL RISK";
+        if (resBox) resBox.style.backgroundColor = "#FFFBEB";
+        if (modSeg) modSeg.className = 'scale-segment active-mod';
+        if (lblMod) lblMod.className = 'active';
     } else if (prob < 0.75) {
         lastComputedCategory = "Elevated Risk";
-        tagEl.innerText = "ELEVATED POTENTIAL RISK";
-        resBox.style.backgroundColor = "#FEF2F2";
-        elevSeg.className = 'scale-segment active-elev';
-        document.getElementById('tv-lbl-elev').className = 'active';
+        if (tagEl) tagEl.innerText = "ELEVATED POTENTIAL RISK";
+        if (resBox) resBox.style.backgroundColor = "#FEF2F2";
+        if (elevSeg) elevSeg.className = 'scale-segment active-elev';
+        if (lblElev) lblElev.className = 'active';
     } else {
         lastComputedCategory = "High Risk";
-        tagEl.innerText = "HIGH POTENTIAL RISK";
-        resBox.style.backgroundColor = "#FEF2F2";
-        highSeg.className = 'scale-segment active-high';
-        document.getElementById('tv-lbl-high').className = 'active';
+        if (tagEl) tagEl.innerText = "HIGH POTENTIAL RISK";
+        if (resBox) resBox.style.backgroundColor = "#FEF2F2";
+        if (highSeg) highSeg.className = 'scale-segment active-high';
+        if (lblHigh) lblHigh.className = 'active';
     }
 
-    document.getElementById('summary-age').innerText = payload.age.toFixed(1) + ' yrs';
-    document.getElementById('summary-bp').innerText = `${payload.ap_hi}/${payload.ap_lo} mmHg`;
+    const ageEl = document.getElementById('summary-age');
+    if (ageEl) ageEl.innerText = payload.age.toFixed(1) + ' yrs';
+
+    const bpEl = document.getElementById('summary-bp');
+    if (bpEl) bpEl.innerText = `${payload.ap_hi}/${payload.ap_lo} mmHg`;
     
     const heightM = payload.height / 100.0;
     const bmi = heightM > 0 ? (payload.weight / (heightM * heightM)).toFixed(1) : '22.0';
-    document.getElementById('summary-bmi').innerText = `${bmi} kg/m²`;
+    const bmiEl = document.getElementById('summary-bmi');
+    if (bmiEl) bmiEl.innerText = `${bmi} kg/m²`;
 
-    document.getElementById('summary-cholesterol').innerText = `Level ${payload.cholesterol}`;
-    document.getElementById('summary-gluc').innerText = `Level ${payload.gluc}`;
+    const cholEl = document.getElementById('summary-cholesterol');
+    if (cholEl) cholEl.innerText = `Level ${payload.cholesterol}`;
+
+    const glucEl = document.getElementById('summary-gluc');
+    if (glucEl) glucEl.innerText = `Level ${payload.gluc}`;
 
     const factorsList = document.getElementById('factors-list');
     const factors = [];
@@ -1086,21 +1138,93 @@ function renderResult(res, payload) {
         factors.push(`Active lifestyle reported`);
     }
 
-    factorsList.innerHTML = factors.map(f => `<li>• ${f}</li>`).join('');
+    if (factorsList) {
+        factorsList.innerHTML = factors.map(f => `<li>${f}</li>`).join('');
+    }
+
+    // Auto-save evaluation to local history so View History immediately shows it
+    autoSaveCurrentAssessment(res, payload, factors);
+
+    // Reset Save to History button state
+    const saveBtn = document.getElementById('btn-save-history');
+    if (saveBtn) {
+        saveBtn.innerHTML = `
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+            Save to History
+        `;
+        saveBtn.className = 'btn btn-primary';
+        saveBtn.disabled = false;
+    }
+
+    // Dynamically update the Overview dashboard with actual patient scan metrics
+    updateOverviewDashboard(res, payload);
 
     showScreen('screen-result');
 }
 
+// Auto-save helper to ensure evaluation is never lost
+function autoSaveCurrentAssessment(res, payload, factors) {
+    try {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + 
+                        ' - ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        const newRecord = {
+            id: Date.now().toString(),
+            date: dateStr,
+            probability: res.probability,
+            riskCategory: lastComputedCategory,
+            bpStr: `${payload.ap_hi}/${payload.ap_lo} mmHg`,
+            ageStr: `${payload.age.toFixed(1)} yrs`,
+            ap_hi: payload.ap_hi,
+            ap_lo: payload.ap_lo,
+            age: payload.age,
+            gender: payload.gender || 1,
+            cholesterol: payload.cholesterol || 1,
+            gluc: payload.gluc || 1,
+            active: payload.active || 1,
+            smoke: payload.smoke || 0,
+            mode: currentInferenceMode,
+            factors: factors
+        };
+
+        const historyJson = localStorage.getItem('cardiosense_history') || '[]';
+        const history = JSON.parse(historyJson);
+        // Avoid immediate duplicate of same scan
+        if (history.length === 0 || history[0].probability !== newRecord.probability || history[0].bpStr !== newRecord.bpStr) {
+            history.unshift(newRecord);
+            if (history.length > 30) history.pop();
+            localStorage.setItem('cardiosense_history', JSON.stringify(history));
+        }
+    } catch (e) {
+        console.warn("Auto-save local assessment failed:", e);
+    }
+}
+
 // ============================================================================
-// Assessment History Persistence (localStorage)
+// Assessment History Persistence (SQLite Backend Cloud Sync & Local Guest)
 // ============================================================================
-function saveCurrentAssessmentToHistory() {
-    const historyJson = localStorage.getItem('cardiosense_history') || '[]';
-    const history = JSON.parse(historyJson);
+async function saveCurrentAssessmentToHistory() {
+    const saveBtn = document.getElementById('btn-save-history');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Saving...';
+    }
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + 
                     ' - ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    const factors = Array.from(document.querySelectorAll('#factors-list li'))
+                         .map(li => li.innerText.trim());
+
+    const heightCm = lastComputedPayload?.height || parseFloat(document.getElementById('height')?.value || '165');
+    const weightKg = lastComputedPayload?.weight || parseFloat(document.getElementById('weight')?.value || '70');
+    const heightM = heightCm / 100.0;
+    const bmi = heightM > 0 ? parseFloat((weightKg / (heightM * heightM)).toFixed(1)) : 22.0;
+    const gender = lastComputedPayload?.gender || parseInt(document.getElementById('gender')?.value || '1', 10);
+    const chol = lastComputedPayload?.cholesterol || parseInt(document.getElementById('cholesterol')?.value || '1', 10);
+    const gluc = lastComputedPayload?.gluc || parseInt(document.getElementById('gluc')?.value || '1', 10);
 
     const newRecord = {
         id: Date.now().toString(),
@@ -1109,41 +1233,706 @@ function saveCurrentAssessmentToHistory() {
         riskCategory: lastComputedCategory,
         bpStr: `${lastComputedApHi}/${lastComputedApLo} mmHg`,
         ageStr: `${lastComputedAge.toFixed(1)} yrs`,
-        mode: currentInferenceMode
+        ap_hi: lastComputedApHi,
+        ap_lo: lastComputedApLo,
+        age: lastComputedAge,
+        gender: gender,
+        cholesterol: chol,
+        gluc: gluc,
+        active: lastComputedPayload?.active || 1,
+        smoke: lastComputedPayload?.smoke || 0,
+        mode: currentInferenceMode,
+        factors: factors
     };
 
-    history.unshift(newRecord);
-    if (history.length > 20) history.pop();
+    // Always update local storage for offline resilience
+    const historyJson = localStorage.getItem('cardiosense_history') || '[]';
+    let history = JSON.parse(historyJson);
+    // If not already first element, prepend
+    if (history.length === 0 || history[0].probability !== newRecord.probability || history[0].bpStr !== newRecord.bpStr) {
+        history.unshift(newRecord);
+        if (history.length > 30) history.pop();
+        localStorage.setItem('cardiosense_history', JSON.stringify(history));
+    }
 
-    localStorage.setItem('cardiosense_history', JSON.stringify(history));
-    alert("Assessment saved to local history");
+    let saveMessage = "Assessment saved to local history (Guest Mode).";
+
+    // If authenticated and in online mode, persist to backend SQLite database
+    if (currentUser && authToken && currentInferenceMode === 'online') {
+        try {
+            const savePayload = {
+                risk_score: lastComputedProb,
+                risk_tier: lastComputedCategory,
+                age: lastComputedAge,
+                gender: gender,
+                ap_hi: lastComputedApHi,
+                ap_lo: lastComputedApLo,
+                cholesterol: chol,
+                gluc: gluc,
+                bmi: bmi,
+                mode: currentInferenceMode,
+                factors: factors
+            };
+
+            const resp = await fetch(`${API_BASE_URL}/user/assessments`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authToken}`
+                },
+                body: JSON.stringify(savePayload)
+            });
+
+            if (resp.ok) {
+                saveMessage = "Assessment securely synchronized to your clinical account record.";
+            } else {
+                saveMessage = "Assessment saved locally (cloud sync offline).";
+            }
+        } catch (e) {
+            console.warn("Backend save failed, saved locally:", e);
+            saveMessage = "Assessment saved to local workstation.";
+        }
+    }
+
+    if (saveBtn) {
+        saveBtn.innerHTML = '✓ Saved to History';
+        saveBtn.className = 'btn btn-secondary';
+        saveBtn.disabled = true;
+    }
+
+    // Refresh dashboard summaries
+    loadDashboardSummary();
+
+    // Show confirmation and navigate to History
+    alert(saveMessage);
     showScreen('screen-history');
 }
 
-function loadAndDisplayHistory() {
-    const historyJson = localStorage.getItem('cardiosense_history') || '[]';
-    const history = JSON.parse(historyJson);
+async function loadAndDisplayHistory() {
     const container = document.getElementById('history-container');
     const emptyEl = document.getElementById('history-empty');
-
     if (!container) return;
 
+    container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-secondary);">Loading assessment records...</div>';
+
+    // If authenticated and online, fetch from backend SQLite database
+    if (currentUser && authToken && currentInferenceMode === 'online') {
+        try {
+            const resp = await fetch(`${API_BASE_URL}/user/assessments`, {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+
+            if (resp.ok) {
+                const records = await resp.json();
+                if (records.length === 0) {
+                    if (emptyEl) {
+                        emptyEl.style.display = 'block';
+                        emptyEl.innerHTML = `No evaluations saved for <strong>${currentUser.name}</strong> yet.<br><span style="font-size:0.85rem; color:var(--text-secondary);">Complete a clinical evaluation to record your first risk profile.</span>`;
+                    }
+                    container.innerHTML = '';
+                    return;
+                }
+
+                if (emptyEl) emptyEl.style.display = 'none';
+
+                container.innerHTML = records.map(rec => {
+                    const probPct = (rec.risk_score * 100).toFixed(1) + '%';
+                    const riskTier = rec.risk_tier || "Unknown Risk";
+                    let tierColor = "#16A34A";
+                    let tierBg = "#DCFCE7";
+                    if (riskTier.toLowerCase().includes("moderate")) {
+                        tierColor = "#D97706"; tierBg = "#FEF3C7";
+                    } else if (riskTier.toLowerCase().includes("elevated") || riskTier.toLowerCase().includes("high")) {
+                        tierColor = "#DC2626"; tierBg = "#FEE2E2";
+                    }
+
+                    const dateFormatted = new Date(rec.created_at).toLocaleDateString('en-US', {
+                        month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                    });
+
+                    const factorsHtml = (rec.factors && rec.factors.length > 0)
+                        ? `<div style="margin-top:8px; font-size:0.82rem; color:var(--text-secondary);">${rec.factors.map(f => `• ${f}`).join(' ')}</div>`
+                        : '';
+
+                    return `
+                        <div class="card" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 18px; background: var(--white);">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <span style="font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:4px; background:${tierBg}; color:${tierColor};">
+                                        ${riskTier.toUpperCase()}
+                                    </span>
+                                    <span style="font-size:0.72rem; color:var(--dark-teal); font-weight:600; background:var(--pale-cyan); padding:2px 6px; border-radius:4px;">
+                                        Cloud Synced
+                                    </span>
+                                </div>
+                                <span style="font-size:1.25rem; font-weight:800; color:var(--text-primary);">${probPct}</span>
+                            </div>
+                            <div style="font-size:0.88rem; color:var(--text-primary); font-weight:600; margin-top:8px;">
+                                BP: ${rec.ap_hi}/${rec.ap_lo} mmHg &bull; Age: ${rec.age.toFixed(1)} yrs &bull; BMI: ${rec.bmi} kg/m²
+                            </div>
+                            ${factorsHtml}
+                            <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:8px;">
+                                Evaluated: ${dateFormatted} &bull; Mode: ${rec.mode.toUpperCase()}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                return;
+            }
+        } catch (e) {
+            console.warn("Could not fetch remote history, falling back to local:", e);
+        }
+    }
+
+    // Fallback or Guest Mode: Load local workstation records
+    const historyJson = localStorage.getItem('cardiosense_history') || '[]';
+    const history = JSON.parse(historyJson);
+
     if (history.length === 0) {
-        if (emptyEl) emptyEl.style.display = 'block';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.innerHTML = `No local evaluations saved yet.<br><span style="font-size:0.85rem; color:var(--text-secondary);">Evaluations performed in Guest Mode are saved locally on this machine.</span>`;
+        }
         container.innerHTML = '';
     } else {
         if (emptyEl) emptyEl.style.display = 'none';
-        container.innerHTML = history.map(rec => `
-            <div class="card">
-                <div style="display:flex; justify-content:space-between; font-weight:bold;">
-                    <span style="color:#0D9488;">${rec.riskCategory.toUpperCase()}</span>
-                    <span style="color:#0F172A;">${(rec.probability * 100).toFixed(2)}%</span>
+        container.innerHTML = history.map(rec => {
+            const probPct = (rec.probability * 100).toFixed(1) + '%';
+            const riskTier = rec.riskCategory || "Unknown Risk";
+            let tierColor = "#16A34A";
+            let tierBg = "#DCFCE7";
+            if (riskTier.toLowerCase().includes("moderate")) {
+                tierColor = "#D97706"; tierBg = "#FEF3C7";
+            } else if (riskTier.toLowerCase().includes("elevated") || riskTier.toLowerCase().includes("high")) {
+                tierColor = "#DC2626"; tierBg = "#FEE2E2";
+            }
+
+            return `
+                <div class="card" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 18px; background: var(--white);">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:4px; background:${tierBg}; color:${tierColor};">
+                                ${riskTier.toUpperCase()}
+                            </span>
+                            <span style="font-size:0.72rem; color:var(--text-secondary); background:var(--bg); padding:2px 6px; border-radius:4px; border:1px solid var(--border-light);">
+                                Local Workstation
+                            </span>
+                        </div>
+                        <span style="font-size:1.25rem; font-weight:800; color:var(--text-primary);">${probPct}</span>
+                    </div>
+                    <div style="font-size:0.88rem; color:var(--text-primary); font-weight:600; margin-top:8px;">
+                        BP: ${rec.bpStr} &bull; Age: ${rec.ageStr}
+                    </div>
+                    <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:8px;">
+                        Evaluated: ${rec.date} &bull; Mode: ${rec.mode.toUpperCase()}
+                    </div>
                 </div>
-                <div style="font-size:0.85rem; color:#64748B; margin-top:6px;">
-                    BP: ${rec.bpStr} | Age: ${rec.ageStr}<br>
-                    Date: ${rec.date} | Mode: ${rec.mode.toUpperCase()}
-                </div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
     }
+}
+
+// ============================================================================
+// Clinical Authentication & Session Management
+// ============================================================================
+async function initAuth() {
+    renderAuthHeader();
+
+    if (authToken && currentInferenceMode === 'online') {
+        try {
+            const resp = await fetch(`${API_BASE_URL}/auth/me`, {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            if (resp.ok) {
+                currentUser = await resp.json();
+                renderAuthHeader();
+                loadDashboardSummary();
+            } else {
+                localStorage.removeItem('cardiosense_auth_token');
+                authToken = null;
+                currentUser = null;
+                renderAuthHeader();
+            }
+        } catch (e) {
+            console.warn("Auth check failed (network/offline):", e);
+        }
+    }
+}
+
+function renderAuthHeader() {
+    const widget = document.getElementById('auth-header-widget');
+    if (!widget) return;
+
+    if (currentUser) {
+        const initials = currentUser.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+        widget.innerHTML = `
+            <div class="user-chip" onclick="showScreen('screen-dashboard')" title="Logged in as ${currentUser.name} (View Overview)">
+                <div class="user-avatar-circle">${initials}</div>
+                <span class="user-chip-name">${currentUser.name}</span>
+            </div>
+            <button class="btn btn-text btn-sm" onclick="handleLogout()" type="button" title="Sign Out">
+                Sign Out
+            </button>
+        `;
+    } else {
+        widget.innerHTML = `
+            <button class="btn btn-secondary btn-sm" onclick="openAuthModal('login')" type="button">
+                Sign In
+            </button>
+        `;
+    }
+}
+
+function openAuthModal(tab = 'login') {
+    const modal = document.getElementById('auth-modal');
+    if (modal) {
+        modal.classList.add('active');
+        switchAuthTab(tab);
+    }
+}
+
+function closeAuthModal() {
+    const modal = document.getElementById('auth-modal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+    const alertEl = document.getElementById('auth-alert');
+    if (alertEl) {
+        alertEl.className = 'auth-alert';
+        alertEl.style.display = 'none';
+        alertEl.innerText = '';
+    }
+}
+
+function switchAuthTab(tab) {
+    currentAuthTab = tab;
+    const tabLogin = document.getElementById('modal-tab-login');
+    const tabReg = document.getElementById('modal-tab-register');
+    const nameField = document.getElementById('field-name-group');
+    const submitBtn = document.getElementById('auth-submit-btn');
+    const title = document.getElementById('auth-modal-title');
+    const desc = document.getElementById('auth-modal-desc');
+
+    if (tab === 'register') {
+        if (tabReg) tabReg.classList.add('active');
+        if (tabLogin) tabLogin.classList.remove('active');
+        if (nameField) nameField.style.display = 'flex';
+        if (submitBtn) submitBtn.innerText = 'Create Account';
+        if (title) title.innerText = 'Create Clinical Account';
+        if (desc) desc.innerText = 'Register to synchronize patient evaluations with the central database.';
+    } else {
+        if (tabLogin) tabLogin.classList.add('active');
+        if (tabReg) tabReg.classList.remove('active');
+        if (nameField) nameField.style.display = 'none';
+        if (submitBtn) submitBtn.innerText = 'Sign In';
+        if (title) title.innerText = 'CardioSense Clinical Access';
+        if (desc) desc.innerText = 'Sign in to access synchronized assessment history and personalized overview.';
+    }
+
+    const alertEl = document.getElementById('auth-alert');
+    if (alertEl) alertEl.style.display = 'none';
+}
+
+function continueAsGuest() {
+    closeAuthModal();
+    currentUser = null;
+    localStorage.removeItem('cardiosense_auth_token');
+    authToken = null;
+    renderAuthHeader();
+    loadDashboardSummary();
+}
+
+async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const alertEl = document.getElementById('auth-alert');
+    const submitBtn = document.getElementById('auth-submit-btn');
+
+    const email = document.getElementById('auth-input-email')?.value.trim();
+    const password = document.getElementById('auth-input-password')?.value;
+    const name = document.getElementById('auth-input-name')?.value.trim();
+
+    if (!email || !password) {
+        if (alertEl) {
+            alertEl.className = 'auth-alert error';
+            alertEl.innerText = 'Please provide both email and password.';
+        }
+        return;
+    }
+
+    if (currentAuthTab === 'register' && !name) {
+        if (alertEl) {
+            alertEl.className = 'auth-alert error';
+            alertEl.innerText = 'Please enter your full name.';
+        }
+        return;
+    }
+
+    if (currentInferenceMode === 'offline') {
+        if (alertEl) {
+            alertEl.className = 'auth-alert error';
+            alertEl.innerText = 'Authentication requires Online Mode. Switch to Online Mode or Continue as Guest.';
+        }
+        return;
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Authenticating...';
+    }
+
+    try {
+        const endpoint = currentAuthTab === 'register' ? '/auth/register' : '/auth/login';
+        const bodyPayload = currentAuthTab === 'register' ? { name, email, password } : { email, password };
+
+        const resp = await fetch(`${API_BASE_URL}${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyPayload)
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+            throw new Error(data.detail || 'Authentication failed.');
+        }
+
+        // Save session
+        authToken = data.token;
+        currentUser = data.user;
+        localStorage.setItem('cardiosense_auth_token', authToken);
+
+        renderAuthHeader();
+        loadDashboardSummary();
+        closeAuthModal();
+    } catch (err) {
+        if (alertEl) {
+            alertEl.className = 'auth-alert error';
+            alertEl.innerText = err.message;
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = currentAuthTab === 'register' ? 'Create Account' : 'Sign In';
+        }
+    }
+}
+
+async function handleLogout() {
+    if (authToken && currentInferenceMode === 'online') {
+        try {
+            await fetch(`${API_BASE_URL}/auth/logout`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+        } catch (e) {
+            console.warn("Logout request failed:", e);
+        }
+    }
+
+    localStorage.removeItem('cardiosense_auth_token');
+    authToken = null;
+    currentUser = null;
+
+    renderAuthHeader();
+    loadDashboardSummary();
+    loadAndDisplayHistory();
+}
+
+// ============================================================================
+// "My Health Overview" Dashboard Integration (Healthcare+ Inspired Dynamic Values)
+// ============================================================================
+function updateOverviewDashboard(res, payload) {
+    if (!payload || !res) return;
+
+    // 1. Centerpiece Callouts (Anatomical Heart Hemodynamic Telemetry)
+    const calloutApHi = document.getElementById('callout-ap-hi');
+    const calloutApLo = document.getElementById('callout-ap-lo');
+    const calloutMetabolic = document.getElementById('callout-metabolic');
+    const calloutHeartRate = document.getElementById('callout-heart-rate');
+    const calloutRhythmDesc = document.getElementById('callout-rhythm-desc');
+    const ecgRateVal = document.getElementById('ecg-rate-val');
+
+    if (calloutApHi) calloutApHi.innerText = `${payload.ap_hi} mmHg`;
+    if (calloutApLo) calloutApLo.innerText = `${payload.ap_lo} mmHg`;
+
+    // Dynamic Coronary Rhythm and Cardiac Telemetry BPM derived from patient's biometrics
+    const bpLoadBonus = Math.max(0, Math.round((payload.ap_hi - 110) * 0.15));
+    const activeMod = payload.active === 0 ? 5 : -3;
+    const smokeMod = payload.smoke === 1 ? 4 : 0;
+    const patientBpm = Math.max(58, Math.min(108, Math.round(70 + bpLoadBonus + activeMod + smokeMod)));
+
+    if (calloutHeartRate) calloutHeartRate.innerText = `${patientBpm} bpm`;
+    if (ecgRateVal) ecgRateVal.innerText = patientBpm.toString();
+    if (calloutRhythmDesc) {
+        if (patientBpm >= 90) {
+            calloutRhythmDesc.innerText = "Sinus Tachycardia";
+            calloutRhythmDesc.style.color = "var(--danger)";
+        } else if (patientBpm < 60) {
+            calloutRhythmDesc.innerText = "Sinus Bradycardia";
+            calloutRhythmDesc.style.color = "#D97706";
+        } else {
+            calloutRhythmDesc.innerText = "Regular Sinus";
+            calloutRhythmDesc.style.color = "var(--success)";
+        }
+    }
+
+    // Dynamic Metabolic Balance
+    if (calloutMetabolic) {
+        if (payload.cholesterol === 1 && payload.gluc === 1) {
+            calloutMetabolic.innerText = "Optimal (Normoglycemic)";
+            calloutMetabolic.style.color = "var(--text-primary)";
+        } else if (payload.cholesterol >= 2 && payload.gluc >= 2) {
+            calloutMetabolic.innerText = "Elevated (Lipid & Gluc)";
+            calloutMetabolic.style.color = "var(--danger)";
+        } else if (payload.cholesterol >= 2) {
+            calloutMetabolic.innerText = `Elevated (Chol Level ${payload.cholesterol})`;
+            calloutMetabolic.style.color = "#D97706";
+        } else if (payload.gluc >= 2) {
+            calloutMetabolic.innerText = `Elevated (Gluc Level ${payload.gluc})`;
+            calloutMetabolic.style.color = "#D97706";
+        }
+    }
+
+    // 2. Left Panel: Profile & Evaluated Metrics
+    const profileName = document.getElementById('dash-profile-name');
+    const profileRole = document.getElementById('dash-profile-role');
+    const avatarBadge = document.getElementById('dash-avatar-badge');
+    const riskChip = document.getElementById('dash-risk-chip');
+    const riskScore = document.getElementById('dash-risk-score');
+    const lastDate = document.getElementById('dash-last-date');
+    const bpVal = document.getElementById('dash-bp-val');
+
+    if (!currentUser) {
+        const genderStr = payload.gender === 1 ? "Female" : (payload.gender === 2 ? "Male" : "Patient");
+        if (profileName) profileName.innerText = `Patient (${genderStr}, ${payload.age.toFixed(0)}y)`;
+        if (profileRole) profileRole.innerText = `Evaluated: ${payload.ap_hi}/${payload.ap_lo} mmHg`;
+        if (avatarBadge) avatarBadge.innerText = payload.gender === 1 ? "PF" : "PM";
+    }
+
+    const probPct = (res.probability * 100).toFixed(2) + '%';
+    if (riskScore) riskScore.innerText = probPct;
+    if (riskChip) {
+        riskChip.innerText = lastComputedCategory;
+        riskChip.className = 'kpi-metric-chip ' + (res.probability < 0.3 ? 'chip-low' : (res.probability < 0.5 ? 'chip-mod' : 'chip-high'));
+    }
+    if (lastDate) lastDate.innerText = `Evaluated: Just now`;
+    if (bpVal) bpVal.innerHTML = `${payload.ap_hi}/${payload.ap_lo} <span style="font-size:0.85rem; font-weight:500;">mmHg</span>`;
+
+    const subtitle = document.getElementById('overview-subtitle');
+    if (subtitle) {
+        subtitle.innerText = `Active patient evaluation: ${payload.ap_hi}/${payload.ap_lo} mmHg, ${patientBpm} bpm, ${lastComputedCategory}`;
+    }
+}
+
+async function loadDashboardSummary() {
+    const profileName = document.getElementById('dash-profile-name');
+    const profileRole = document.getElementById('dash-profile-role');
+    const avatarBadge = document.getElementById('dash-avatar-badge');
+    const recordsCount = document.getElementById('dash-records-count');
+    const riskChip = document.getElementById('dash-risk-chip');
+    const riskScore = document.getElementById('dash-risk-score');
+    const lastDate = document.getElementById('dash-last-date');
+    const bpVal = document.getElementById('dash-bp-val');
+
+    const calloutApHi = document.getElementById('callout-ap-hi');
+    const calloutApLo = document.getElementById('callout-ap-lo');
+    const calloutMetabolic = document.getElementById('callout-metabolic');
+    const calloutHeartRate = document.getElementById('callout-heart-rate');
+    const calloutRhythmDesc = document.getElementById('callout-rhythm-desc');
+    const ecgRateVal = document.getElementById('ecg-rate-val');
+
+    const engineBadge = document.getElementById('dash-engine-badge');
+    const engineDesc = document.getElementById('dash-engine-desc');
+    const toggleBtn = document.getElementById('dash-mode-toggle-btn');
+
+    // Update Mode Panel
+    if (engineBadge) engineBadge.innerText = currentInferenceMode === 'online' ? 'Online' : 'Offline';
+    if (engineBadge) {
+        engineBadge.style.backgroundColor = currentInferenceMode === 'online' ? 'var(--pale-cyan)' : '#FEF3C7';
+        engineBadge.style.color = currentInferenceMode === 'online' ? 'var(--dark-teal)' : '#92400E';
+    }
+    if (toggleBtn) {
+        toggleBtn.innerText = currentInferenceMode === 'online' ? 'Switch to Offline Mode' : 'Switch to Online Mode';
+    }
+    if (engineDesc) {
+        engineDesc.innerText = currentInferenceMode === 'online'
+            ? 'Executing predictions via remote FastAPI REST server with cloud database sync.'
+            : 'Executing bundled neural network engine locally on-device with zero network requests.';
+    }
+
+    // Authenticated Online Experience
+    if (currentUser && authToken && currentInferenceMode === 'online') {
+        if (profileName) profileName.innerText = currentUser.name;
+        if (profileRole) profileRole.innerText = `Verified Clinician • ${currentUser.email}`;
+        if (avatarBadge) {
+            avatarBadge.innerText = currentUser.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+        }
+
+        try {
+            const resp = await fetch(`${API_BASE_URL}/user/summary`, {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            if (resp.ok) {
+                const data = await resp.json();
+                const summary = data.summary;
+
+                if (recordsCount) recordsCount.innerText = `${summary.total_assessments} Saved Records`;
+
+                if (summary.latest_assessment) {
+                    const latest = summary.latest_assessment;
+                    const probPct = (latest.risk_score * 100).toFixed(1) + '%';
+                    if (riskScore) riskScore.innerText = probPct;
+                    if (riskChip) {
+                        riskChip.innerText = latest.risk_tier;
+                        riskChip.className = 'kpi-metric-chip ' + (latest.risk_score < 0.3 ? 'chip-low' : (latest.risk_score < 0.5 ? 'chip-mod' : 'chip-high'));
+                    }
+                    if (lastDate) lastDate.innerText = `Evaluated: ${new Date(latest.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+                    if (bpVal) bpVal.innerHTML = `${latest.ap_hi}/${latest.ap_lo} <span style="font-size:0.85rem; font-weight:500;">mmHg</span>`;
+
+                    if (calloutApHi) calloutApHi.innerText = `${latest.ap_hi} mmHg`;
+                    if (calloutApLo) calloutApLo.innerText = `${latest.ap_lo} mmHg`;
+
+                    const bpBonus = Math.max(0, Math.round(((latest.ap_hi || 120) - 110) * 0.15));
+                    const patientBpm = Math.max(58, Math.min(108, Math.round(70 + bpBonus)));
+                    if (calloutHeartRate) calloutHeartRate.innerText = `${patientBpm} bpm`;
+                    if (ecgRateVal) ecgRateVal.innerText = patientBpm.toString();
+                    if (calloutRhythmDesc) {
+                        calloutRhythmDesc.innerText = patientBpm >= 90 ? "Sinus Tachycardia" : (patientBpm < 60 ? "Sinus Bradycardia" : "Regular Sinus");
+                        calloutRhythmDesc.style.color = patientBpm >= 90 ? "var(--danger)" : "var(--success)";
+                    }
+
+                    if (calloutMetabolic) {
+                        const mDesc = (latest.cholesterol === 1 && latest.gluc === 1) ? "Optimal (Normoglycemic)" : "Elevated (Lipid/Gluc)";
+                        calloutMetabolic.innerText = mDesc;
+                    }
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn("Could not load backend summary:", e);
+        }
+    }
+
+    // Guest or Offline Mode Display
+    const historyJson = localStorage.getItem('cardiosense_history') || '[]';
+    const history = JSON.parse(historyJson);
+
+    if (recordsCount) recordsCount.innerText = `${history.length} Local Evaluations`;
+
+    if (history.length > 0) {
+        const latest = history[0];
+        const probPct = (latest.probability * 100).toFixed(2) + '%';
+        if (riskScore) riskScore.innerText = probPct;
+        if (riskChip) {
+            riskChip.innerText = latest.riskCategory;
+            riskChip.className = 'kpi-metric-chip ' + (latest.probability < 0.3 ? 'chip-low' : (latest.probability < 0.5 ? 'chip-mod' : 'chip-high'));
+        }
+        if (lastDate) lastDate.innerText = `Last evaluation: ${latest.date.split(' - ')[0]}`;
+        if (bpVal) bpVal.innerHTML = `${latest.bpStr}`;
+
+        if (latest.ap_hi && calloutApHi) calloutApHi.innerText = `${latest.ap_hi} mmHg`;
+        if (latest.ap_lo && calloutApLo) calloutApLo.innerText = `${latest.ap_lo} mmHg`;
+
+        const bpBonus = Math.max(0, Math.round(((latest.ap_hi || 120) - 110) * 0.15));
+        const actMod = latest.active === 0 ? 5 : -3;
+        const smkMod = latest.smoke === 1 ? 4 : 0;
+        const patientBpm = Math.max(58, Math.min(108, Math.round(70 + bpBonus + actMod + smkMod)));
+
+        if (calloutHeartRate) calloutHeartRate.innerText = `${patientBpm} bpm`;
+        if (ecgRateVal) ecgRateVal.innerText = patientBpm.toString();
+        if (calloutRhythmDesc) {
+            calloutRhythmDesc.innerText = patientBpm >= 90 ? "Sinus Tachycardia" : (patientBpm < 60 ? "Sinus Bradycardia" : "Regular Sinus");
+            calloutRhythmDesc.style.color = patientBpm >= 90 ? "var(--danger)" : "var(--success)";
+        }
+
+        if (calloutMetabolic) {
+            if (latest.cholesterol === 1 && latest.gluc === 1) {
+                calloutMetabolic.innerText = "Optimal (Normoglycemic)";
+            } else if (latest.cholesterol >= 2 && latest.gluc >= 2) {
+                calloutMetabolic.innerText = "Elevated (Lipid & Gluc)";
+            } else if (latest.cholesterol >= 2) {
+                calloutMetabolic.innerText = `Elevated (Chol Level ${latest.cholesterol})`;
+            } else if (latest.gluc >= 2) {
+                calloutMetabolic.innerText = `Elevated (Gluc Level ${latest.gluc})`;
+            }
+        }
+
+        if (!currentUser) {
+            const genderStr = latest.gender === 1 ? "Female" : (latest.gender === 2 ? "Male" : "Patient");
+            if (profileName) profileName.innerText = `Patient (${genderStr}, ${parseFloat(latest.ageStr || '45').toFixed(0)}y)`;
+            if (profileRole) profileRole.innerText = `Cardiovascular Profile • ${latest.bpStr}`;
+            if (avatarBadge) avatarBadge.innerText = latest.gender === 1 ? "PF" : "PM";
+        }
+    } else {
+        if (profileName) profileName.innerText = "Guest Clinician";
+        if (profileRole) profileRole.innerText = "Cardiovascular Assessment Session";
+        if (avatarBadge) avatarBadge.innerText = "CS";
+
+        if (riskScore) riskScore.innerText = "--%";
+        if (riskChip) {
+            riskChip.innerText = "Ready";
+            riskChip.className = "kpi-metric-chip chip-low";
+        }
+        if (lastDate) lastDate.innerText = "No evaluations recorded";
+        if (bpVal) bpVal.innerHTML = `120/80 <span style="font-size:0.85rem; font-weight:500;">mmHg</span>`;
+        if (calloutApHi) calloutApHi.innerText = "120 mmHg";
+        if (calloutApLo) calloutApLo.innerText = "80 mmHg";
+        if (calloutMetabolic) calloutMetabolic.innerText = "Optimal";
+        if (calloutHeartRate) calloutHeartRate.innerText = "72 bpm";
+        if (ecgRateVal) ecgRateVal.innerText = "72";
+        if (calloutRhythmDesc) {
+            calloutRhythmDesc.innerText = "Regular Sinus";
+            calloutRhythmDesc.style.color = "var(--success)";
+        }
+    }
+}
+
+// ============================================================================
+// Online & Offline Mode Toggle (Connectivity Awareness)
+// ============================================================================
+function toggleOnlineOfflineMode() {
+    const nextMode = currentInferenceMode === 'online' ? 'offline' : 'online';
+    setInferenceMode(nextMode);
+}
+
+function setInferenceMode(mode) {
+    currentInferenceMode = mode;
+    const headerStatus = document.getElementById('header-status');
+    const statusDot = document.getElementById('status-dot');
+    const statusLabel = document.getElementById('status-label');
+
+    if (mode === 'offline') {
+        if (statusDot) statusDot.className = 'status-dot offline';
+        if (statusLabel) statusLabel.innerText = 'Offline Mode (Local)';
+        if (headerStatus) headerStatus.classList.add('offline-active');
+    } else {
+        if (statusDot) statusDot.className = 'status-dot';
+        if (statusLabel) statusLabel.innerText = 'Online Mode';
+        if (headerStatus) headerStatus.classList.remove('offline-active');
+    }
+
+    loadDashboardSummary();
+}
+
+// Automatic connectivity awareness
+window.addEventListener('online', () => {
+    console.log("Device connectivity restored.");
+    setInferenceMode('online');
+});
+
+window.addEventListener('offline', () => {
+    console.log("Device connectivity lost. Switching to Offline Mode.");
+    setInferenceMode('offline');
+});
+
+// App Initialization
+document.addEventListener('DOMContentLoaded', () => {
+    initAuth();
+    loadDashboardSummary();
+});
+
+// Run once immediately if script loaded after DOM
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    initAuth();
+    loadDashboardSummary();
 }
