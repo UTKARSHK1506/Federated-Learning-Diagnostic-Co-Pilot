@@ -102,8 +102,6 @@ A single federated training round operates as follows:
 | Explainability | SHAP / Feature Importance | Attribution of input features to predicted risk scores |
 | Packaging | PyInstaller / Docker | Standalone application packaging and environment reproducibility |
 
-*Note: The technologies listed above reflect the planned architecture for this repository structure.*
-
 ## Project Structure
 
 ```text
