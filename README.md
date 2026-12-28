@@ -127,7 +127,6 @@ Final global model performance after 5 `FedAvg` rounds (`seed=42`, `1` local epo
 | **Clinic B** (Younger / Lower BP, 40.15% pos.) | `0.5436` | **73.39%** | `0.7221` | `0.5484` | `0.6234` |
 | **Clinic C** (Mixed Population, 49.76% pos.) | `0.5408` | **73.48%** | `0.7505` | `0.6997` | `0.7242` |
 
-*Note on Clinic B Recall*: Clinic B has a lower positive prevalence (`40.15%`) and younger/lower-BP distribution than Clinic A (`58.50%`). At the fixed `0.50` decision threshold, the global model achieves high specificity (`85.84%`) and `73.39%` accuracy on Clinic B with lower recall (`54.84%`).
 
 ## Inference Workflow
 
