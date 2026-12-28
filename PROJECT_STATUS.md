@@ -15,7 +15,7 @@ Technical record of verified values, hyperparameter configurations, baseline res
 * **Model Features**: 11 clinical input features (`age`, `gender`, `height`, `weight`, `ap_hi`, `ap_lo`, `cholesterol`, `gluc`, `smoke`, `alco`, `active`). `id` is excluded; `cardio` is the binary target.
 * **Age Representation**: Converted from raw days to float years ($age / 365.25$).
 * **Data Partitioning**: 80% Train ($N=18,311$), 10% Validation ($N=2,289$), 10% Test ($N=2,289$) per clinic using stratified splitting.
-* **Scaling Strategy**: `StandardScaler` fitted **ONLY** on local clinic training data (`X_train`) to guarantee zero validation/test leakage.
+* **Scaling Strategy**: Privacy-preserving federated `StandardScaler` computed from local clinic training sufficient statistics (`n_k`, `sum_k`, `sum_sq_k` on `X_train` only) to guarantee consistent cross-client scaling and zero validation/test leakage.
 * **Model Architecture**: Feed-Forward Neural Network (MLP): `Linear(11 → 64)` → `ReLU` → `Linear(64 → 32)` → `ReLU` → `Linear(32 → 1)` (returns raw logits).
 * **Training Loss**: `BCEWithLogitsLoss`
 * **Optimizer**: Adam ($\text{lr} = 0.001$)
@@ -44,8 +44,8 @@ The application supports two unified inference modes wrapped behind the `Inferen
    * Scaler parameters exported to `scaler_params.json` (`mean_` and `scale_` arrays for `age`, `height`, `weight`, `ap_hi`, `ap_lo`).
 
 4. **Equivalence Verification**:
-   * **Online Mode (FastAPI)**: Predicted Class `1`, Probability `0.7388` (`73.88%`)
-   * **Offline Mode (Local Engine)**: Predicted Class `1`, Probability `0.7388` (`73.88%`)
+   * **Online Mode (FastAPI)**: Predicted Class `1`, Probability `0.8023` (`80.23%`)
+   * **Offline Mode (Local Engine)**: Predicted Class `1`, Probability `0.8023` (`80.23%`)
    * **Absolute Difference**: `0.000000` (**100% Exact Equivalence Match**)
 
 ---
@@ -66,9 +66,9 @@ The application supports two unified inference modes wrapped behind the `Inferen
 
 | Evaluation Test Set | Test Loss | Test Accuracy | Precision | Recall | F1 Score |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Clinic A Test Set** | `0.5791` | **70.07%** | `0.7957` | `0.6572` | `0.7198` |
-| **Clinic B Test Set** | `0.5606` | **72.04%** | `0.6473` | `0.6670` | `0.6570` |
-| **Clinic C Test Set** | `0.5401` | **73.70%** | `0.7545` | `0.6989` | `0.7256` |
+| **Clinic A Test Set** | `0.5601` | **72.52%** | `0.7572` | `0.7804` | `0.7687` |
+| **Clinic B Test Set** | `0.5436` | **73.39%** | `0.7221` | `0.5484` | `0.6234` |
+| **Clinic C Test Set** | `0.5408` | **73.48%** | `0.7505` | `0.6997` | `0.7242` |
 
 ---
 

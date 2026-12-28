@@ -24,4 +24,19 @@ Thumbs.db
 
 # Local SQLite Database & Agents
 data/*.db
+*.db
+*.sqlite
 .agents/
+
+# Logs, Temporary Files & Secrets
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+.env
+.env.*
+*.pem
+*.key
+secrets/
+*credentials*.json

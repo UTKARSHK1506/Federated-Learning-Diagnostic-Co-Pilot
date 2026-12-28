@@ -1,6 +1,9 @@
 import os
 import sys
+import json
 import pickle
+import random
+import shutil
 
 # Ensure project root is in sys.path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,10 +12,24 @@ if project_root not in sys.path:
 
 import torch
 import numpy as np
-from typing import List, Dict, Tuple
+from typing import List, Dict
 
 from models.model import DiagnosticModel
+from preprocessing.preprocess import (
+    CONTINUOUS_FEATURES,
+    FEATURE_COLUMNS,
+    build_global_scaler_from_stats,
+)
 from federated.client import ClinicFlowerClient, get_model_parameters, set_model_parameters
+
+
+def set_seed(seed: int = 42):
+    """Sets random seeds for reproducible federated training."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 def federated_averaging(client_parameters: List[List[np.ndarray]], sample_counts: List[int]) -> List[np.ndarray]:
@@ -22,7 +39,15 @@ def federated_averaging(client_parameters: List[List[np.ndarray]], sample_counts
     Formula:
         W_global = sum( (N_i / N_total) * W_i ) for each weight/bias array layer.
     """
+    if not client_parameters:
+        raise ValueError("client_parameters must not be empty.")
+    if len(client_parameters) != len(sample_counts):
+        raise ValueError("client_parameters and sample_counts must have the same length.")
+
     total_samples = sum(sample_counts)
+    if total_samples <= 0:
+        raise ValueError("Total sample count across clients must be positive.")
+
     num_layers = len(client_parameters[0])
     
     aggregated_params = []
@@ -36,6 +61,72 @@ def federated_averaging(client_parameters: List[List[np.ndarray]], sample_counts
     return aggregated_params
 
 
+def export_inference_artifacts(global_model: DiagnosticModel, global_scaler, models_dir: str, app_dir: str):
+    """
+    Saves PyTorch weights, fitted global StandardScaler, JSON weights/scaler params,
+    and ONNX model (when onnx/onnxscript are available) for online & offline inference.
+    """
+    os.makedirs(models_dir, exist_ok=True)
+
+    model_save_path = os.path.join(models_dir, 'global_model.pt')
+    scaler_save_path = os.path.join(models_dir, 'scaler.pkl')
+    scaler_json_path = os.path.join(models_dir, 'scaler_params.json')
+    weights_json_path = os.path.join(models_dir, 'global_model_weights.json')
+    onnx_save_path = os.path.join(models_dir, 'global_model.onnx')
+
+    torch.save(global_model.state_dict(), model_save_path)
+    with open(scaler_save_path, 'wb') as f:
+        pickle.dump(global_scaler, f)
+
+    scaler_params = {
+        "continuous_columns": CONTINUOUS_FEATURES,
+        "feature_columns": FEATURE_COLUMNS,
+        "mean": global_scaler.mean_.tolist(),
+        "scale": global_scaler.scale_.tolist(),
+    }
+    with open(scaler_json_path, 'w') as f:
+        json.dump(scaler_params, f, indent=2)
+
+    state = global_model.state_dict()
+    weights_dict = {
+        "fc1_w": state["fc1.weight"].tolist(),
+        "fc1_b": state["fc1.bias"].tolist(),
+        "fc2_w": state["fc2.weight"].tolist(),
+        "fc2_b": state["fc2.bias"].tolist(),
+        "fc3_w": state["fc3.weight"].tolist(),
+        "fc3_b": state["fc3.bias"].tolist(),
+    }
+    with open(weights_json_path, 'w') as f:
+        json.dump(weights_dict, f)
+
+    try:
+        global_model.eval()
+        dummy_input = torch.randn(1, 11, dtype=torch.float32)
+        torch.onnx.export(
+            global_model,
+            dummy_input,
+            onnx_save_path,
+            export_params=True,
+            opset_version=14,
+            do_constant_folding=True,
+            input_names=['input'],
+            output_names=['output'],
+            dynamic_axes={'input': {0: 'batch_size'}, 'output': {0: 'batch_size'}},
+            dynamo=False
+        )
+    except Exception as exc:
+        print(f"Server: Skipping ONNX export ({exc})")
+
+    if os.path.exists(app_dir):
+        for fname in ('scaler_params.json', 'global_model_weights.json', 'global_model.onnx'):
+            src = os.path.join(models_dir, fname)
+            if os.path.exists(src):
+                shutil.copy(src, os.path.join(app_dir, fname))
+
+    print(f"Server: Saved final global model parameters to '{model_save_path}'")
+    print(f"Server: Saved federated global scaler to '{scaler_save_path}'")
+
+
 def run_federated_learning(
     num_rounds: int = 5,
     local_epochs: int = 1,
@@ -46,6 +137,8 @@ def run_federated_learning(
     """
     Orchestrates the 3-Client Federated Learning Prototype.
     """
+    set_seed(random_seed)
+
     print("==================================================")
     print("FEDERATED LEARNING EXPERIMENT (3 CLIENTS, FEDAVG)")
     print("==================================================")
@@ -63,7 +156,22 @@ def run_federated_learning(
         'Clinic C': os.path.join(data_dir, 'clinic_C.csv')
     }
 
-    # 1. Initialize local Flower client nodes
+    # 0. Privacy-preserving federated feature scaling:
+    # Each clinic computes local training sufficient statistics (count, sum, sum_sq)
+    # without sharing raw patient records or touching val/test splits.
+    local_stats = [
+        ClinicFlowerClient.compute_local_training_scaler_stats(
+            csv_path=path,
+            val_ratio=0.10,
+            test_ratio=0.10,
+            random_seed=random_seed
+        )
+        for path in clinic_files.values()
+    ]
+    global_scaler = build_global_scaler_from_stats(local_stats)
+    print("Server: Computed federated global StandardScaler from local training sufficient statistics.\n")
+
+    # 1. Initialize local Flower client nodes with the shared global scaler
     clients: Dict[str, ClinicFlowerClient] = {}
     for name, path in clinic_files.items():
         clients[name] = ClinicFlowerClient(
@@ -71,7 +179,8 @@ def run_federated_learning(
             local_epochs=local_epochs,
             batch_size=batch_size,
             learning_rate=learning_rate,
-            random_seed=random_seed
+            random_seed=random_seed,
+            scaler=global_scaler
         )
 
     # 2. Server initializes global DiagnosticModel parameters
@@ -95,21 +204,28 @@ def run_federated_learning(
 
         global_parameters = federated_averaging(client_updates, sample_counts)
         set_model_parameters(global_model, global_parameters)
-        print(f"Server -> FedAvg aggregation complete (Round {r})\n")
 
-    # 4. Save the Final Global Model & Scaler for Backend API Service
+        # Evaluate aggregated global model on each client's local validation split
+        val_losses = []
+        val_accs = []
+        val_counts = []
+        for name, client in clients.items():
+            v_loss, v_count, v_metrics = client.evaluate(global_parameters)
+            val_losses.append(v_loss * v_count)
+            val_accs.append(v_metrics["accuracy"] * v_count)
+            val_counts.append(v_count)
+        total_val = sum(val_counts)
+        print(
+            f"Server -> FedAvg aggregation complete (Round {r}) | "
+            f"Global Val Loss: {sum(val_losses) / total_val:.4f} | "
+            f"Global Val Acc: {(sum(val_accs) / total_val) * 100:.2f}%\n"
+        )
+
+    # 4. Save the Final Global Model & Federated Global Scaler for Inference
     models_dir = os.path.join(project_root, 'models')
-    os.makedirs(models_dir, exist_ok=True)
-    
-    model_save_path = os.path.join(models_dir, 'global_model.pt')
-    scaler_save_path = os.path.join(models_dir, 'scaler.pkl')
-    
-    torch.save(global_model.state_dict(), model_save_path)
-    with open(scaler_save_path, 'wb') as f:
-        pickle.dump(clients['Clinic A'].scaler, f)
-        
-    print(f"Server: Saved final global model parameters to '{model_save_path}'")
-    print(f"Server: Saved reference scaler to '{scaler_save_path}'\n")
+    app_dir = os.path.join(project_root, 'app')
+    export_inference_artifacts(global_model, global_scaler, models_dir, app_dir)
+    print("")
 
     print("==================================================")
     print("FEDERATED LEARNING COMPLETE: FINAL GLOBAL MODEL EVALUATION")

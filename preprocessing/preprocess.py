@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
-from typing import Tuple, Optional
+from typing import Tuple, Optional, List
 
 # Canonical feature column names in exact required order
 FEATURE_COLUMNS = [
@@ -90,37 +90,20 @@ class ClinicDataPreprocessor:
         return X_tensor, y_tensor
 
 
-def load_and_preprocess_clinic(
+def split_clinic_dataframe(
     csv_path: str,
     val_ratio: float = 0.10,
     test_ratio: float = 0.10,
     random_seed: int = 42
-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, StandardScaler]:
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
-    Loads a clinic CSV file, performs a stratified train/val/test split (80/10/10), fits a local
-    StandardScaler ONLY on the local training set, and transforms all splits into PyTorch tensors.
-    
-    Args:
-        csv_path (str): Path to the clinic CSV file (e.g. 'data/clinic_A.csv').
-        val_ratio (float): Ratio of total records reserved for validation (default: 0.10).
-        test_ratio (float): Ratio of total records reserved for testing (default: 0.10).
-        random_seed (int): Fixed seed for reproducible stratified splitting (default: 42).
-        
-    Returns:
-        Tuple containing:
-            - X_train (torch.Tensor): Shape (N_train, 11) float32
-            - y_train (torch.Tensor): Shape (N_train, 1) float32
-            - X_val (torch.Tensor): Shape (N_val, 11) float32
-            - y_val (torch.Tensor): Shape (N_val, 1) float32
-            - X_test (torch.Tensor): Shape (N_test, 11) float32
-            - y_test (torch.Tensor): Shape (N_test, 1) float32
-            - scaler (StandardScaler): The local scaler fitted ONLY on X_train.
+    Loads a clinic CSV file and performs a reproducible stratified train/val/test split.
     """
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"Clinic dataset file not found at: {csv_path}")
-        
+
     df = pd.read_csv(csv_path)
-    
+
     # 1. Stratified split: Train (80%) vs Temp (20%)
     temp_ratio = val_ratio + test_ratio
     df_train, df_temp = train_test_split(
@@ -129,7 +112,7 @@ def load_and_preprocess_clinic(
         stratify=df[TARGET_COLUMN],
         random_state=random_seed
     )
-    
+
     # 2. Stratified split: Val (10%) vs Test (10%) from Temp (20%)
     relative_test_ratio = test_ratio / temp_ratio
     df_val, df_test = train_test_split(
@@ -138,17 +121,87 @@ def load_and_preprocess_clinic(
         stratify=df_temp[TARGET_COLUMN],
         random_state=random_seed
     )
-    
-    # 3. Instantiate local clinic preprocessor
-    preprocessor = ClinicDataPreprocessor()
-    
-    # 4. Fit scaler ONLY on local training data and transform train set
-    X_train, y_train = preprocessor.fit_transform_features(df_train)
-    
-    # 5. Transform validation and test sets using the SAME training-fitted scaler
+
+    return df_train, df_val, df_test
+
+
+def compute_local_scaler_stats(df_train: pd.DataFrame) -> Tuple[int, np.ndarray, np.ndarray]:
+    """
+    Computes privacy-preserving sufficient statistics (count, sum, sum of squares)
+    for continuous features on a clinic's local training split ONLY.
+    No raw patient records are exposed or transmitted.
+    """
+    values = df_train[CONTINUOUS_FEATURES].to_numpy(dtype=np.float64)
+    n_samples = int(values.shape[0])
+    feature_sum = np.sum(values, axis=0)
+    feature_sum_sq = np.sum(np.square(values), axis=0)
+    return n_samples, feature_sum, feature_sum_sq
+
+
+def build_global_scaler_from_stats(
+    stats_list: List[Tuple[int, np.ndarray, np.ndarray]]
+) -> StandardScaler:
+    """
+    Aggregates local sufficient statistics (n_k, sum_k, sum_sq_k) across clinics
+    to construct a globally consistent StandardScaler without centralizing raw data.
+    """
+    if not stats_list:
+        raise ValueError("stats_list must contain at least one clinic's statistics.")
+
+    total_n = sum(n for n, _, _ in stats_list)
+    if total_n <= 0:
+        raise ValueError("Total sample count across clinics must be positive.")
+
+    total_sum = np.sum([s1 for _, s1, _ in stats_list], axis=0)
+    total_sum_sq = np.sum([s2 for _, _, s2 in stats_list], axis=0)
+
+    global_mean = total_sum / total_n
+    raw_var = (total_sum_sq / total_n) - np.square(global_mean)
+    global_var = np.where(raw_var <= 1e-12, 0.0, raw_var)
+    global_scale = np.where(global_var == 0.0, 1.0, np.sqrt(global_var))
+
+    scaler = StandardScaler()
+    scaler.mean_ = global_mean
+    scaler.var_ = global_var
+    scaler.scale_ = global_scale
+    scaler.n_features_in_ = len(CONTINUOUS_FEATURES)
+    scaler.n_samples_seen_ = int(total_n)
+    scaler.feature_names_in_ = np.array(CONTINUOUS_FEATURES, dtype=object)
+    return scaler
+
+
+def load_and_preprocess_clinic(
+    csv_path: str,
+    val_ratio: float = 0.10,
+    test_ratio: float = 0.10,
+    random_seed: int = 42,
+    scaler: Optional[StandardScaler] = None
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, StandardScaler]:
+    """
+    Loads a clinic CSV file, performs a stratified train/val/test split (80/10/10),
+    and transforms all splits into PyTorch tensors.
+
+    If `scaler` is provided (e.g., the federated global StandardScaler), it is used
+    to transform train/val/test consistently without refitting. Otherwise, a local
+    StandardScaler is fitted ONLY on the local training split.
+    """
+    df_train, df_val, df_test = split_clinic_dataframe(
+        csv_path=csv_path,
+        val_ratio=val_ratio,
+        test_ratio=test_ratio,
+        random_seed=random_seed
+    )
+
+    if scaler is not None:
+        preprocessor = ClinicDataPreprocessor(scaler=scaler)
+        X_train, y_train = preprocessor.transform_features(df_train)
+    else:
+        preprocessor = ClinicDataPreprocessor()
+        X_train, y_train = preprocessor.fit_transform_features(df_train)
+
     X_val, y_val = preprocessor.transform_features(df_val)
     X_test, y_test = preprocessor.transform_features(df_test)
-    
+
     return X_train, y_train, X_val, y_val, X_test, y_test, preprocessor.scaler
 
 

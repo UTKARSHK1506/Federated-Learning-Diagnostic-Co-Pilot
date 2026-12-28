@@ -47,9 +47,9 @@ Evaluation results for the **Final Global Model** (after 5 rounds of `FedAvg` ag
 
 | Model | Test Cohort | Test Loss | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Federated Global Model** (5 Rounds) | **Clinic A Test Set** ($N=2,289$) | `0.5791` | **70.07%** | `0.7957` | `0.6572` | `0.7198` | *Not previously recorded* |
-| **Federated Global Model** (5 Rounds) | **Clinic B Test Set** ($N=2,289$) | `0.5606` | **72.04%** | `0.6473` | `0.6670` | `0.6570` | *Not previously recorded* |
-| **Federated Global Model** (5 Rounds) | **Clinic C Test Set** ($N=2,289$) | `0.5401` | **73.70%** | `0.7545` | `0.6989` | `0.7256` | *Not previously recorded* |
+| **Federated Global Model** (5 Rounds) | **Clinic A Test Set** ($N=2,289$) | `0.5601` | **72.52%** | `0.7572` | `0.7804` | `0.7687` | `0.7750` |
+| **Federated Global Model** (5 Rounds) | **Clinic B Test Set** ($N=2,289$) | `0.5436` | **73.39%** | `0.7221` | `0.5484` | `0.6234` | `0.7806` |
+| **Federated Global Model** (5 Rounds) | **Clinic C Test Set** ($N=2,289$) | `0.5408` | **73.48%** | `0.7505` | `0.6997` | `0.7242` | `0.8029` |
 
 ---
 
@@ -73,8 +73,8 @@ To ensure seamless operation in low-resource and offline clinics, CardioSense su
 
 * **Test Patient Input**:
   `Age: 55.5 years`, `Gender: 1 (Female)`, `Height: 165.0 cm`, `Weight: 70.0 kg`, `Systolic BP: 140 mmHg`, `Diastolic BP: 90 mmHg`, `Cholesterol: Level 2`, `Glucose: Level 1`, `Smoke: 0`, `Alcohol: 0`, `Active: 1`
-* **Online Prediction (FastAPI PyTorch Server)**: Predicted Class `1` (`Elevated Risk`), Probability: **0.7388** (`73.88%`)
-* **Offline Prediction (Kotlin On-Device Engine)**: Predicted Class `1` (`Elevated Risk`), Probability: **0.7388** (`73.88%`)
+* **Online Prediction (FastAPI PyTorch Server)**: Predicted Class `1` (`Elevated Risk`), Probability: **0.8023** (`80.23%`)
+* **Offline Prediction (Local / ONNX / JSON Engine)**: Predicted Class `1` (`Elevated Risk`), Probability: **0.8023** (`80.23%`)
 * **Absolute Difference**: **`0.000000`** (**100% Exact Numerical Match**)
 
 **Takeaway**: On-device execution produces mathematically identical risk outputs to the central PyTorch server with 0ms network latency.
@@ -88,9 +88,9 @@ To ensure seamless operation in low-resource and offline clinics, CardioSense su
 | Evaluation Cohort | Model Type | Accuracy | Precision | Recall | F1-Score |
 | :--- | :--- | ---: | ---: | ---: | ---: |
 | **Clinic A (Older/High BP)** | Local Baseline (Single Clinic) | 72.04% | 0.7491 | 0.7849 | 0.7666 |
-| **Clinic A (Older/High BP)** | Federated Global Model | 70.07% | 0.7957 | 0.6572 | 0.7198 |
-| **Clinic B (Younger/Lower BP)** | Federated Global Model | 72.04% | 0.6473 | 0.6670 | 0.6570 |
-| **Clinic C (Mixed Population)**| Federated Global Model | **73.70%** | **0.7545** | **0.6989** | **0.7256** |
+| **Clinic A (Older/High BP)** | Federated Global Model | **72.52%** | **0.7572** | 0.7804 | **0.7687** |
+| **Clinic B (Younger/Lower BP)** | Federated Global Model | **73.39%** | 0.7221 | 0.5484 | 0.6234 |
+| **Clinic C (Mixed Population)**| Federated Global Model | **73.48%** | **0.7505** | **0.6997** | **0.7242** |
 
 ### 5 Key Talking Points for Judges
 

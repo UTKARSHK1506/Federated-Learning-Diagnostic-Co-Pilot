@@ -106,11 +106,11 @@ After 5 rounds of federated training, the final global model was evaluated acros
 
 | Test Cohort | Model | Test Loss | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Test Samples |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Clinic A Test Set** | Federated Global Model | `0.5781` | **70.77%** | **0.7975** | `0.6706` | `0.7286` | `0.7763` | 2,289 |
+| **Clinic A Test Set** | Federated Global Model | `0.5601` | **72.52%** | **0.7572** | **0.7804** | **0.7687** | `0.7750` | 2,289 |
 | **Clinic B Test Set** | Federated Global Model | `0.5615` | **71.60%** | `0.6371` | `0.6801` | `0.6579` | `0.7806` | 2,289 |
-| **Clinic C Test Set** | Federated Global Model | `0.5396` | **74.01%** | `0.7552` | **0.7068** | **0.7302** | **0.8036** | 2,289 |
-| **Combined Test Cohorts (Micro-Avg)** | Federated Global Model | `0.5597` | **72.13%** | `0.7337` | `0.6853` | `0.7087` | `0.7841` | 6,867 |
-| **Combined Test Cohorts (Macro-Avg)** | Federated Global Model | `0.5597` | **72.13%** | `0.7299` | `0.6858` | `0.7056` | `0.7868` | 6,867 |
+| **Clinic C Test Set** | Federated Global Model | `0.5408` | **73.48%** | `0.7505` | `0.6997` | **0.7242** | **0.8029** | 2,289 |
+| **Combined Test Cohorts (Micro-Avg)** | Federated Global Model | `0.5481` | **73.13%** | `0.7471` | `0.6906` | `0.7178` | `0.7962` | 6,867 |
+| **Combined Test Cohorts (Macro-Avg)** | Federated Global Model | `0.5481` | **73.13%** | `0.7433` | `0.6762` | `0.7054` | `0.7861` | 6,867 |
 
 ---
 
@@ -119,11 +119,11 @@ After 5 rounds of federated training, the final global model was evaluated acros
 | Test Cohort | Model Type | Test Loss | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Clinic A** (Older/High BP) | Local Baseline | `0.5584` | **72.04%** | `0.7491` | **0.7849** | **0.7666** | `0.7739` |
-| **Clinic A** (Older/High BP) | Federated Global | `0.5781` | 70.77% | **0.7975** | `0.6706` | `0.7286` | `0.7763` |
+| **Clinic A** (Older/High BP) | Federated Global | `0.5601` | **72.52%** | **0.7572** | `0.7804` | **0.7687** | **0.7750** |
 | **Clinic B** (Younger/Low BP) | Local Baseline | `0.5442` | **73.09%** | **0.7056** | `0.5658` | `0.6280` | `0.7780` |
-| **Clinic B** (Younger/Low BP) | Federated Global | `0.5615` | 71.60% | `0.6371` | **0.6801** | **0.6579** | **0.7806** |
+| **Clinic B** (Younger/Low BP) | Federated Global | `0.5436` | **73.39%** | **0.7221** | `0.5484` | `0.6234` | **0.7806** |
 | **Clinic C** (Mixed Population)| Local Baseline | `0.5404` | 73.04% | `0.7426` | `0.7015` | `0.7214` | `0.8011` |
-| **Clinic C** (Mixed Population)| Federated Global | `0.5396` | **74.01%** | **0.7552** | **0.7068** | **0.7302** | **0.8036** |
+| **Clinic C** (Mixed Population)| Federated Global | `0.5408` | **73.48%** | **0.7505** | `0.6997` | **0.7242** | **0.8029** |
 
 ---
 
@@ -150,20 +150,20 @@ After 5 rounds of federated training, the final global model was evaluated acros
 ### Federated Global Model (5 Rounds)
 
 * **Global Model on Clinic A Test Set**:
-  * True Negatives (TN): **722**
-  * False Positives (FP): **228**
-  * False Negatives (FN): **441**
-  * True Positives (TP): **898**
-* **Global Model on Clinic B Test Set**:
-  * True Negatives (TN): **1,014**
-  * False Positives (FP): **356**
+  * True Negatives (TN): **615**
+  * False Positives (FP): **335**
   * False Negatives (FN): **294**
-  * True Positives (TP): **625**
+  * True Positives (TP): **1,045**
+* **Global Model on Clinic B Test Set**:
+  * True Negatives (TN): **1,176**
+  * False Positives (FP): **194**
+  * False Negatives (FN): **415**
+  * True Positives (TP): **504**
 * **Global Model on Clinic C Test Set**:
-  * True Negatives (TN): **889**
-  * False Positives (FP): **261**
-  * False Negatives (FN): **334**
-  * True Positives (TP): **805**
+  * True Negatives (TN): **885**
+  * False Positives (FP): **265**
+  * False Negatives (FN): **342**
+  * True Positives (TP): **797**
 
 ---
 
@@ -193,6 +193,6 @@ After 5 rounds of federated training, the final global model was evaluated acros
 CardioSense supports both centralized cloud inference (FastAPI) and on-device offline inference (Android Kotlin):
 
 * **Sample Test Patient**: `Age: 55.5`, `Gender: 1 (Female)`, `Height: 165.0 cm`, `Weight: 70.0 kg`, `Systolic BP: 140 mmHg`, `Diastolic BP: 90 mmHg`, `Cholesterol: Level 2`, `Glucose: Level 1`, `Smoke: 0`, `Alcohol: 0`, `Active: 1`.
-* **Online Prediction (FastAPI PyTorch Server)**: Class `1` (Elevated Risk), Probability = **0.7388** (`73.88%`).
-* **Offline Prediction (Android Kotlin Engine)**: Class `1` (Elevated Risk), Probability = **0.7388** (`73.88%`).
+* **Online Prediction (FastAPI PyTorch Server)**: Class `1` (Elevated Risk), Probability = **0.8023** (`80.23%`).
+* **Offline Prediction (Android Kotlin Engine)**: Class `1` (Elevated Risk), Probability = **0.8023** (`80.23%`).
 * **Absolute Numerical Difference**: **`0.000000`** (**100% Exact Equivalence**).

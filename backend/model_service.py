@@ -40,7 +40,7 @@ class ModelService:
 
         # 1. Instantiate PyTorch DiagnosticModel (CPU mode)
         self.model = DiagnosticModel(input_size=11, hidden_size1=64, hidden_size2=32)
-        state_dict = torch.load(model_path, map_location=torch.device('cpu'))
+        state_dict = torch.load(model_path, map_location=torch.device('cpu'), weights_only=True)
         self.model.load_state_dict(state_dict)
         self.model.eval()
 

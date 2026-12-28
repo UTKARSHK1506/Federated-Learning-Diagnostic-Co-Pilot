@@ -123,8 +123,8 @@ def train_local_model(
                 probs = torch.sigmoid(outputs)
                 preds = (probs >= 0.5).float()
                 
-                val_preds_list.extend(preds.cpu().numpy())
-                val_targets_list.extend(y_batch.cpu().numpy())
+                val_preds_list.extend(preds.cpu().numpy().ravel().tolist())
+                val_targets_list.extend(y_batch.cpu().numpy().ravel().tolist())
 
         epoch_val_loss = running_val_loss / len(X_val)
         epoch_val_acc = accuracy_score(val_targets_list, val_preds_list)
@@ -150,8 +150,8 @@ def train_local_model(
             probs = torch.sigmoid(outputs)
             preds = (probs >= 0.5).float()
 
-            test_preds_list.extend(preds.cpu().numpy())
-            test_targets_list.extend(y_batch.cpu().numpy())
+            test_preds_list.extend(preds.cpu().numpy().ravel().tolist())
+            test_targets_list.extend(y_batch.cpu().numpy().ravel().tolist())
 
     test_loss = running_test_loss / len(X_test)
     test_acc = accuracy_score(test_targets_list, test_preds_list)
